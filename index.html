@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activar Sistema de Administración Escolar</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Librerías oficiales de Google Identity y Google API -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://apis.google.com/js/api.js" async defer></script>
+
+    <style>
+        :root {
+            --primary: #3498db;
+            --secondary: #2c3e50;
+            --success: #10b981;
+            --bg: #f1f5f9;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #1e293b;
+        }
+        .card {
+            background: white;
+            max-width: 540px;
+            width: 100%;
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.08);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .icon-top {
+            width: 70px;
+            height: 70px;
+            background: #e0f2fe;
+            color: var(--primary);
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin-bottom: 15px;
+        }
+        h1 { font-size: 1.5rem; margin: 0 0 8px 0; color: var(--secondary); }
+        p.subtitle { font-size: 0.92rem; color: #64748b; margin: 0; line-height: 1.5; }
+
+        .form-group { margin-bottom: 18px; }
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #475569;
+            margin-bottom: 6px;
+        }
+        input {
+            width: 100%;
+            padding: 13px 15px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            transition: 0.2s;
+        }
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: #f8fafc;
+        }
+
+        .security-note {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #166534;
+            padding: 12px 15px;
+            border-radius: 12px;
+            font-size: 0.82rem;
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            margin: 20px 0;
+            line-height: 1.4;
+        }
+
+        .btn-google {
+            width: 100%;
+            padding: 16px;
+            background: var(--secondary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            transition: 0.3s;
+            box-shadow: 0 10px 20px rgba(44, 62, 80, 0.2);
+        }
+        .btn-google:hover { background: #1a252f; transform: translateY(-2px); }
+        .btn-google:disabled { background: #94a3b8; cursor: not-allowed; transform: none; }
+
+        /* Caja de resultado exitoso */
+        #resultadoBox {
+            display: none;
+            margin-top: 25px;
+            padding: 25px;
+            background: #f8fafc;
+            border: 2px solid var(--success);
+            border-radius: 16px;
+            text-align: center;
+        }
+        .link-generado {
+            width: 100%;
+            padding: 12px;
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #0f172a;
+            margin: 12px 0;
+            text-align: center;
+            font-weight: 600;
+        }
+        .acciones-exito {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .btn-abrir, .btn-wa {
+            flex: 1;
+            padding: 13px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            text-decoration: none;
+            color: white;
+            text-align: center;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-abrir { background: var(--success); }
+        .btn-wa { background: #25D366; }
+
+        #estadoTexto {
+            text-align: center;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--primary);
+            margin-top: 15px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header">
+        <div class="icon-top"><i class="fas fa-school"></i></div>
+        <h1>Configurar Centro Educativo</h1>
+        <p class="subtitle">Crea tu sistema de matrícula y control de mensualidades en menos de 10 segundos.</p>
+    </div>
+
+    <form id="formActivacion" onsubmit="event.preventDefault(); iniciarActivacion();">
+        <div class="form-group">
+            <label>Nombre del Centro Educativo</label>
+            <input type="text" id="nombreEscuela" placeholder="Ej: C.E.B.G. José Trinidad Cabañas" required>
+        </div>
+
+        <div class="form-group">
+            <label>Aldea / Barrio y Municipio</label>
+            <input type="text" id="direccionEscuela" placeholder="Ej: Aldea Río Dulce, Talanga, F.M." required>
+        </div>
+
+        <div class="form-group">
+            <label>Cuota Mensual Sociedad de Padres (Lps.)</label>
+            <input type="number" id="mensualidadEscuela" value="80" min="1" step="0.01" required>
+        </div>
+
+        <div class="security-note">
+            <i class="fas fa-shield-alt" style="font-size: 1.2rem; margin-top: 2px;"></i>
+            <div>
+                <strong>Privacidad 100% Garantizada:</strong> La base de datos en Excel (Google Sheets) se creará directamente dentro de <b>su propia cuenta de Gmail</b>. Nadie externo tendrá acceso a los registros ni al dinero de su escuela.
+            </div>
+        </div>
+
+        <button type="submit" id="btnActivar" class="btn-google">
+            <i class="fab fa-google"></i> CONECTAR MI GMAIL Y CREAR SISTEMA
+        </button>
+    </form>
+
+    <div id="estadoTexto">⏳ Creando base de datos en su Google Drive...</div>
+
+    <div id="resultadoBox">
+        <i class="fas fa-check-circle" style="font-size: 2.5rem; color: var(--success);"></i>
+        <h3 style="margin: 10px 0 5px 0; color: var(--secondary);">¡Sistema Creado con Éxito!</h3>
+        <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Guarde este enlace en sus favoritos o envíelo a su tesorero por WhatsApp:</p>
+        
+        <input type="text" id="urlFinal" class="link-generado" readonly onclick="this.select()">
+        
+        <div class="acciones-exito">
+            <a id="btnAbrirPanel" href="#" class="btn-abrir">🚀 Abrir Sistema</a>
+            <a id="btnCompartirWA" href="#" target="_blank" class="btn-wa"><i class="fab fa-whatsapp"></i> Enviar por WhatsApp</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =========================================================================
+    // PEGA AQUÍ TUS CREDENCIALES DE GOOGLE CLOUD CONSOLE (GRATIS)
+    // =========================================================================
+    const CLIENT_ID = "1012982590596-8eg9d0an1pm8rvtdbki679vjl7hcn3ib.apps.googleusercontent.com";
+    const API_KEY = "AIzaSyAX0cL6MjYf9aUt-knK8DjCy2I0WYN8_cQ";
+    // =========================================================================
+
+    // Permiso 'drive.file': Solo permite acceder al archivo creado por esta misma app (máxima privacidad)
+    const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
+    let tokenClient;
+    let gapiInited = false;
+    let gisInited = false;
+
+    window.onload = function() {
+        gapi.load('client', async () => {
+            await gapi.client.init({
+                apiKey: API_KEY,
+                discoveryDocs: ['https://sheets.googleapis.com/$discovery/rest?version=v4'],
+            });
+            gapiInited = true;
+        });
+
+        tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: CLIENT_ID,
+            scope: SCOPES,
+            callback: '', // Se asigna al hacer clic
+        });
+        gisInited = true;
+    };
+
+    function iniciarActivacion() {
+        if (!gapiInited || !gisInited) {
+            return alert("Cargando servicios de Google, intente de nuevo en un segundo.");
+        }
+
+        const btn = document.getElementById("btnActivar");
+        btn.disabled = true;
+
+        tokenClient.callback = async (resp) => {
+            if (resp.error !== undefined) {
+                btn.disabled = false;
+                return alert("No se autorizó el acceso con Gmail.");
+            }
+            await construirHojaEnDriveDelCliente();
+        };
+
+        // Abre la ventana emergente de Google para elegir la cuenta Gmail
+        tokenClient.requestAccessToken({ prompt: 'consent' });
+    }
+
+    async function construirHojaEnDriveDelCliente() {
+        const estado = document.getElementById("estadoTexto");
+        estado.style.display = "block";
+        estado.innerText = "⏳ Creando archivo en su Google Drive...";
+
+        const escuela = document.getElementById("nombreEscuela").value.trim();
+        const direccion = document.getElementById("direccionEscuela").value.trim();
+        const mensualidad = parseFloat(document.getElementById("mensualidadEscuela").value) || 80;
+
+        try {
+            // 1. Crear el libro de Google Sheets con todas sus pestañas en el Drive del director
+            const createResponse = await gapi.client.sheets.spreadsheets.create({
+                properties: {
+                    title: `Administración Escolar - ${escuela}`
+                },
+                sheets: [
+                    { properties: { title: "Configuracion", gridProperties: { rowCount: 10, columnCount: 4 } } },
+                    { properties: { title: "Matricula 2026" } },
+                    { properties: { title: "Matricula 2027" } },
+                    { properties: { title: "Matricula 2028" } },
+		    { properties: { title: "Matricula 2029" } },
+                    { properties: { title: "Listado Ordenado" } }
+                ]
+            });
+
+            const spreadsheetId = createResponse.result.spreadsheetId;
+            estado.innerText = "⏳ Configurando columnas de matrícula y pagos...";
+
+            // Encabezados exactos de las hojas de matrícula (Columnas A a T)
+            const encabezadosMatricula = [[
+                "Id Alumno", "Nombre Alumno", "Grado", "Sexo", "Fecha Nacimiento",
+                "Edad", "Id Encargado", "Nombre Encargado", "Telefono",
+                "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+                "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre",
+                "Parentesco"
+            ]];
+
+            // Datos de configuración del centro educativo
+            const datosConfig = [
+                ["PARAMETRO", "VALOR"],
+                ["ESCUELA", escuela],
+                ["DIRECCION", direccion],
+                ["MENSUALIDAD", mensualidad],
+                ["ANIO_DEFAULT", "2027"],
+                ["LOGO", ""]
+            ];
+
+            // 2. Escribir configuración, encabezados y fórmula SORT en Listado Ordenado
+            await gapi.client.sheets.spreadsheets.values.batchUpdate({
+                spreadsheetId: spreadsheetId,
+                resource: {
+                    valueInputOption: "USER_ENTERED",
+                    data: [
+                        { range: "Configuracion!A1:B6", values: datosConfig },
+                        { range: "Matricula 2026!A1:T1", values: encabezadosMatricula },
+                        { range: "Matricula 2027!A1:T1", values: encabezadosMatricula },
+                        { range: "Matricula 2028!A1:T1", values: encabezadosMatricula },
+                        { range: "Matricula 2029!A1:T1", values: encabezadosMatricula },
+                        { range: "Listado Ordenado!A1:T1", values: encabezadosMatricula },
+                        { 
+                            range: "Listado Ordenado!A2", 
+                            values: [["=SORT('Matricula 2026'!A2:T; 3; TRUE; 4; TRUE; 2; TRUE)"]] 
+                        }
+                    ]
+                }
+            });
+
+            // 3. Generar el enlace único apuntando a panel.html con el ID de la hoja recién creada
+            const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/'));
+            const enlacePanel = `${baseUrl}/panel.html?id=${spreadsheetId}`;
+
+            estado.style.display = "none";
+            document.getElementById("formActivacion").style.display = "none";
+            document.getElementById("resultadoBox").style.display = "block";
+            document.getElementById("urlFinal").value = enlacePanel;
+            document.getElementById("btnAbrirPanel").href = enlacePanel;
+
+            const msgWA = `Hola, aquí está el enlace directo al Sistema de Administración Escolar de *${escuela}*. Guárdelo en sus favoritos:\n\n${enlacePanel}`;
+            document.getElementById("btnCompartirWA").href = `https://wa.me/?text=${encodeURIComponent(msgWA)}`;
+
+        } catch (err) {
+            console.error(err);
+            estado.style.display = "none";
+            document.getElementById("btnActivar").disabled = false;
+            alert("Ocurrió un error al crear la hoja. Verifique su conexión e intente nuevamente.");
+        }
+    }
+</script>
+
+</body>
+</html>

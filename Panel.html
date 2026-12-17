@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Administración Escolar</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Librerías oficiales de Google Identity y Google API -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://apis.google.com/js/api.js" async defer></script>
+    
+    <style>
+        :root {
+            --primary: #3498db;
+            --secondary: #2c3e50;
+            --sidebar-bg: #1a1a1a;
+            --bg-body: #f4f7f6;
+            --text-main: #334155;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        * { box-sizing: border-box; }
+
+        body { 
+            font-family: 'Inter', 'Segoe UI', sans-serif; 
+            margin: 0; 
+            display: flex; 
+            background: var(--bg-body); 
+            min-height: 100vh;
+        }
+
+        /* --- PANTALLA DE CONEXIÓN GMAIL --- */
+        #overlayConexion {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .modal-auth {
+            background: white;
+            max-width: 420px;
+            width: 100%;
+            padding: 35px 30px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        .modal-auth h3 { margin: 15px 0 8px 0; color: var(--secondary); font-size: 1.3rem; }
+        .modal-auth p { font-size: 0.9rem; color: #64748b; margin-bottom: 22px; line-height: 1.5; }
+        .btn-conectar-sesion {
+            width: 100%;
+            padding: 15px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: 0.2s;
+        }
+        .btn-conectar-sesion:hover { background: #2980b9; }
+
+        /* --- BARRA LATERAL UNIFICADA --- */
+        .sidebar { 
+            width: 250px; 
+            height: 100vh; 
+            background: var(--sidebar-bg); 
+            color: white; 
+            display: flex; 
+            flex-direction: column; 
+            position: fixed; 
+            top: 0;
+            left: 0;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.3);
+            z-index: 100;
+        }
+
+        .logo-placeholder {
+            width: 75px;
+            height: 75px;
+            margin: 0 auto;
+            background: #262626;
+            border: 2px solid var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: var(--primary);
+        }
+
+        .selector-anio-box {
+            width: 85%;
+            margin: 10px auto 20px auto;
+            background: #262626;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #333;
+            text-align: center;
+        }
+
+        .selector-anio-box label {
+            display: block;
+            font-size: 0.72rem;
+            color: #9ca3af;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+
+        .selector-anio-box select {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1.5px solid var(--primary);
+            background: #1a1a1a;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 1.8rem;
+            text-align: center;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .selector-anio-box select:focus { outline: none; border-color: var(--success); }
+
+        .boton-nav { 
+            width: 85%; 
+            padding: 15px; 
+            margin: 6px auto; 
+            color: #bbb; 
+            text-decoration: none; 
+            border-radius: 10px; 
+            background: transparent; 
+            border: none;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+            font-weight: 500;
+            font-size: 0.95rem;
+            display: block;
+            font-family: inherit;
+        }
+
+        .boton-nav:hover { background: #333333; color: #ffffff; }
+        .boton-nav.active { background: #34495e !important; color: #ffffff !important; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+
+        .contenido { 
+            margin-left: 250px; 
+            padding: 40px; 
+            width: calc(100% - 250px); 
+        }
+
+        .vista-modulo { display: none; width: 100%; }
+        .vista-modulo.activa { display: block; }
+
+        /* =========================================================
+           MÓDULO 1: MATRÍCULA
+           ========================================================= */
+        #vista-matricula .caja { 
+            background: white; padding: 40px; border-radius: 24px; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.05); max-width: 800px; width: 100%;
+        }
+        #vista-matricula h2 { margin-top: 0; color: var(--secondary); font-weight: 600; font-size: 1.8rem; margin-bottom: 30px; }
+        #vista-matricula .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        #vista-matricula .col-span-2 { grid-column: span 2; }
+        #vista-matricula label { display: block; margin-bottom: 8px; font-size: 0.85rem; font-weight: 600; color: #64748b; }
+        #vista-matricula input, #vista-matricula select { 
+            width: 100%; padding: 12px 15px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 0.95rem; transition: border-color 0.3s;
+        }
+        #vista-matricula input:focus, #vista-matricula select:focus { outline: none; border-color: var(--primary); background: #f0f9ff; }
+        #vista-matricula .btn-buscar { background: var(--secondary); color: white; border: none; padding: 0 25px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: 0.3s; }
+        #vista-matricula .btn-buscar:hover { background: #1a252f; }
+        #vista-matricula .btn-registrar { 
+            background: var(--success); color: white; border: none; padding: 18px; border-radius: 12px; cursor: pointer; 
+            font-weight: bold; width: 100%; margin-top: 30px; font-size: 1rem; letter-spacing: 0.5px; transition: 0.3s;
+            box-shadow: 0 10px 20px rgba(16, 185, 129, 0.2);
+        }
+        #vista-matricula .btn-registrar:hover { background: #059669; transform: translateY(-2px); }
+        #vista-matricula .btn-limpiar { 
+            background: #64748b; color: white; border: none; padding: 18px 25px; border-radius: 12px; cursor: pointer; 
+            font-weight: bold; margin-top: 30px; font-size: 1rem; letter-spacing: 0.5px; transition: 0.3s;
+        }
+        #vista-matricula .btn-limpiar:hover { background: #475569; transform: translateY(-2px); }
+        #vista-matricula .btn-imprimir-hoja {
+            background: var(--primary); color: white; border: none; padding: 16px 22px; border-radius: 12px; cursor: pointer;
+            font-weight: bold; font-size: 0.95rem; letter-spacing: 0.5px; transition: 0.3s; white-space: nowrap;
+            box-shadow: 0 8px 16px rgba(52, 152, 219, 0.2);
+        }
+        #vista-matricula .btn-imprimir-hoja:hover { background: #2980b9; transform: translateY(-2px); }
+        #vista-matricula .seccion-titulo { 
+            grid-column: span 2; border-bottom: 2px solid #f1f5f9; color: var(--primary); margin-top: 25px; 
+            padding-bottom: 10px; font-weight: 600; display: flex; align-items: center; gap: 10px;
+        }
+
+        /* =========================================================
+           MÓDULO 2: PAGOS
+           ========================================================= */
+        #vista-pagos.activa { display: flex; justify-content: center; }
+        #vista-pagos .caja { background: white; padding: 40px; border-radius: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); width: 100%; max-width: 1000px; }
+        #vista-pagos h2 { text-align: center; margin-bottom: 25px; color: #000; margin-top: 0; }
+        #vista-pagos label { font-weight: 700; display: block; margin-bottom: 8px; color: #333; }
+        #vista-pagos input, #vista-pagos select { width: 100%; padding: 12px; border: 2px solid var(--primary); border-radius: 12px; font-size: 22px; margin-bottom: 20px; }
+        #vista-pagos .grid-pagos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin-bottom: 25px; }
+        #vista-pagos .mes { 
+            padding: 20px 10px; text-align: center; border-radius: 12px; color: white; background: #cbd5e1; font-weight: bold; font-size: 1.2rem; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 80px;
+        }
+        #vista-pagos .mes small { font-size: 1rem !important; font-weight: 600; margin-top: 4px; }
+        #vista-pagos .pagado { background: var(--success) !important; }
+        #vista-pagos .abono { background: var(--warning) !important; }
+        #vista-pagos .pendiente { background: var(--danger) !important; }
+        #vista-pagos .btn-pagar, #vista-pagos .btn-imprimir, #vista-pagos .btn-solvencia { 
+            width: 100%; padding: 16px; border: none; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer; text-transform: uppercase; margin-bottom: 10px; color: white;
+        }
+        #vista-pagos .btn-pagar { background: #27ae60; }
+        #vista-pagos .btn-imprimir { background: #34495e; }
+        #vista-pagos .btn-solvencia { background: #2980b9; }
+
+        /* =========================================================
+           MÓDULO 3: REPORTE POR GRADOS
+           ========================================================= */
+        #vista-grados .caja { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        #vista-grados h2 { margin-top: 0; color: var(--secondary); }
+        #vista-grados .tabla-scroll { width: 100%; overflow-x: auto; margin-top: 20px; }
+        #vista-grados table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 600px; }
+        #vista-grados th { background: #34495e; color: white; padding: 12px; text-align: left; position: sticky; top: 0; }
+        #vista-grados td { padding: 10px; border-bottom: 1px solid #ddd; }
+        #vista-grados tr:hover { background: #f1f1f1; }
+        #vista-grados select { padding: 12px; width: 100%; max-width: 300px; border-radius: 8px; border: 2px solid var(--primary); font-size: 16px; margin-bottom: 20px; }
+        #vista-grados .btn-imprimir { background: #e67e22; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        #vista-grados .btn-whatsapp { background: #25D366; color: white; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; display: inline-block; transition: 0.2s; }
+        #vista-grados .btn-whatsapp:hover { background: #128C7E; }
+        #vista-grados .enviado { background: #bdc3c7 !important; pointer-events: none; }
+
+        /* --- AJUSTES PARA MÓVILES / IPHONE --- */
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; position: relative; padding-bottom: 10px; }
+            .sidebar div:first-child { display: flex; align-items: center; justify-content: center; padding: 10px; gap: 15px; }
+            .sidebar img { width: 45px; }
+            .logo-placeholder { width: 45px; height: 45px; font-size: 1.2rem; margin: 0; }
+            .sidebar h3 { font-size: 0.9rem; margin: 0; }
+            .selector-anio-box { width: 92%; margin: 5px auto 8px auto; padding: 6px 10px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+            .selector-anio-box label { margin-bottom: 0; }
+            .selector-anio-box select { width: auto; padding: 4px 12px; font-size: 0.9rem; }
+            .nav-container { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+            .boton-nav { width: auto; margin: 4px; padding: 10px 12px; text-align: center; font-size: 0.78rem; }
+            .sidebar div:last-child { display: none; }
+            .contenido { margin-left: 0; width: 100%; padding: 20px 12px; }
+
+            #vista-matricula .caja { padding: 20px; border-radius: 15px; }
+            #vista-matricula .grid-form { grid-template-columns: 1fr; gap: 15px; }
+            #vista-matricula .col-span-2, #vista-matricula .seccion-titulo { grid-column: span 1; }
+            #vista-matricula h2 { font-size: 1.4rem; text-align: center; }
+            #vista-matricula input, #vista-matricula select, #vista-matricula .btn-buscar { font-size: 16px; }
+            #vista-matricula .fila-imprimir-hoja { flex-direction: column; }
+
+            #vista-pagos .caja { padding: 25px; border-radius: 25px; }
+            #vista-pagos .grid-pagos { grid-template-columns: repeat(2, 1fr); }
+            #vista-pagos .mes { padding: 18px 5px; font-size: 1rem; }
+            #vista-pagos h2 { font-size: 1.4rem; }
+            #vista-pagos .btn-pagar, #vista-pagos .btn-imprimir, #vista-pagos .btn-solvencia { height: 60px; font-size: 1.1rem; }
+
+            #vista-grados .caja { padding: 15px; border-radius: 20px; }
+            #vista-grados h2 { font-size: 1.3rem; text-align: center; }
+            #vista-grados select { max-width: 100%; height: 50px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PANTALLA DE CONEXIÓN CON EL DRIVE DEL DIRECTOR -->
+    <div id="overlayConexion">
+        <div class="modal-auth">
+            <div class="logo-placeholder"><i class="fas fa-lock"></i></div>
+            <h3>Conectar Base de Datos</h3>
+            <p id="textoAuthEstado">Presione el botón para vincular su cuenta de Gmail y abrir los registros de su centro educativo.</p>
+            <button type="button" id="btnConectarDrive" class="btn-conectar-sesion" onclick="autorizarAccesoDrive()">
+                <i class="fab fa-google"></i> ABRIR CON MI GMAIL
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== BARRA LATERAL UNIFICADA ==================== -->
+    <div class="sidebar">
+        <div style="padding: 20px 20px 10px 20px; text-align: center;">
+            <div id="contenedorLogoSidebar">
+                <div class="logo-placeholder"><i class="fas fa-graduation-cap"></i></div>
+            </div>
+            <h3 id="sidebar-titulo-dinamico" style="margin-top: 10px; font-size: 1.05rem;">ADMINISTRACIÓN ESCOLAR</h3>
+        </div>
+
+        <!-- SELECTOR DE AÑO LECTIVO -->
+        <div class="selector-anio-box">
+            <label for="anioActivo">📅 Año Lectivo</label>
+            <select id="anioActivo" onchange="cambiarAnio()">
+                <option value="2027" selected>2027</option>
+                <option value="2028">2028</option>
+                <option value="2029">2029</option>
+            </select>
+        </div>
+        
+        <div class="nav-container">
+            <button type="button" class="boton-nav active" id="nav-matricula" onclick="navegarModulo('matricula', this)">🏠 MATRICULA</button>
+            <button type="button" class="boton-nav" id="nav-pagos" onclick="navegarModulo('pagos', this)">💰 PAGO DE MENSUALIDADES</button>
+            <button type="button" class="boton-nav" id="nav-grados" onclick="navegarModulo('grados', this)">📊 REPORTE POR GRADOS</button>
+        </div>
+        
+        <div id="footer-anio" style="margin-top: auto; padding: 20px; font-size: 0.7rem; color: #888; text-align: center;">
+            © 2026 Administración Escolar
+        </div>
+    </div>
+
+    <!-- ==================== ÁREA DE CONTENIDO UNIFICADO ==================== -->
+    <div class="contenido">
+
+        <!-- 1. MÓDULO DE MATRÍCULA -->
+        <div id="vista-matricula" class="vista-modulo activa">
+            <div class="caja">
+                <h2 id="titulo-matricula">Nueva Matrícula 2026</h2>
+                <form id="formMatricula" onsubmit="event.preventDefault();">
+                    <div class="grid-form">
+                        <div class="col-span-2">
+                            <label>ID Alumno (Búsqueda)</label>
+                            <div style="display: flex; gap: 10px;">
+                                <input type="text" id="idAlumno" name="Id Alumno" placeholder="Ej: 0801201500123" required>
+                                <button type="button" class="btn-buscar" onclick="importarDatosAnteriores()">BUSCAR</button>
+                            </div>
+                        </div>
+
+                        <div class="seccion-titulo"><i class="fas fa-info-circle"></i> Datos del Estudiante</div>
+                        <div class="col-span-2">
+                            <label>Nombre Completo del Alumno</label>
+                            <input type="text" name="Nombre Alumno" required placeholder="Nombre y Apellidos">
+                        </div>
+                        <div>
+                            <label>Grado a Matricular</label>
+                            <select name="Grado" required>
+                                <option value="">Seleccione...</option>
+                                <option>Primero</option><option>Segundo</option><option>Tercero</option>
+                                <option>Cuarto</option><option>Quinto</option><option>Sexto</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Sexo</label>
+                            <select name="Sexo" required>
+                                <option value="">Seleccione...</option>
+                                <option>Masculino</option><option>Femenino</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Fecha de Nacimiento</label>
+                            <input type="date" name="Fecha Nacimiento" onchange="calcularEdad()" required>
+                        </div>
+                        <div>
+                            <label>Edad Calculada</label>
+                            <input type="text" id="edad" name="Edad" readonly style="background: #f1f5f9; border-color: transparent;">
+                        </div>
+
+                        <div class="seccion-titulo"><i class="fas fa-user-shield"></i> Datos del Encargado</div>
+                        <div>
+                            <label>ID Encargado</label>
+                            <input type="text" name="Id Encargado" required>
+                        </div>
+                        <div>
+                            <label>Teléfono de Contacto</label>
+                            <input type="tel" name="Telefono" required placeholder="9999-9999">
+                        </div>
+                        <div>
+                            <label>Nombre Completo del Encargado</label>
+                            <input type="text" name="Nombre Encargado" required>
+                        </div>
+                        <div>
+                            <label>Parentesco</label>
+                            <select name="Parentesco" required>
+                                <option value="">Seleccione...</option>
+                                <option>Madre</option>
+                                <option>Padre</option>
+                                <option>Abuelo(a)</option>
+                                <option>Tío(a)</option>
+                                <option>Hermano(a)</option>
+                                <option>Encargado</option>
+                            </select>
+                        </div>
+
+                        <div class="col-span-2" style="display: flex; gap: 12px;">
+                            <button type="button" id="btnEnviar" class="btn-registrar" onclick="registrarMatricula()">
+                                REGISTRAR MATRÍCULA 2026
+                            </button>
+                            <button type="button" id="btnLimpiar" class="btn-limpiar" onclick="limpiarFormularioMatricula()">
+                                LIMPIAR
+                            </button>
+                        </div>
+
+                        <div class="col-span-2 fila-imprimir-hoja" style="display: flex; gap: 12px; margin-top: 6px; padding-top: 18px; border-top: 2px solid #f1f5f9; align-items: center;">
+                            <select id="gradoHojaMatricula" style="flex: 1;">
+                                <option value="">Seleccione grado para imprimir hoja...</option>
+                                <option>Primero</option>
+                                <option>Segundo</option>
+                                <option>Tercero</option>
+                                <option>Cuarto</option>
+                                <option>Quinto</option>
+                                <option>Sexto</option>
+                            </select>
+                            <button type="button" id="btnImprimirHoja" class="btn-imprimir-hoja" onclick="imprimirHojaMatricula()">
+                                🖨️ IMPRIMIR HOJA DE MATRÍCULA
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. MÓDULO DE PAGO DE MENSUALIDADES -->
+        <div id="vista-pagos" class="vista-modulo">
+            <div class="caja">
+                <h2 id="titulo-pagos">Control de Pagos 2026</h2>
+                
+                <label>Seleccione al Encargado:</label>
+                <select id="listaEncargados" onchange="cargarEstadoPagos()">
+                    <option value="">-- Seleccionar --</option>
+                </select>
+
+                <div class="grid-pagos" id="contenedorPagos">
+                    <div class="mes" id="p1">FEBRERO</div><div class="mes" id="p2">MARZO</div>
+                    <div class="mes" id="p3">ABRIL</div><div class="mes" id="p4">MAYO</div>
+                    <div class="mes" id="p5">JUNIO</div><div class="mes" id="p6">JULIO</div>
+                    <div class="mes" id="p7">AGOSTO</div><div class="mes" id="p8">SEPTIEMBRE</div>
+                    <div class="mes" id="p9">OCTUBRE</div><div class="mes" id="p10">NOVIEMBRE</div>
+                </div>
+
+                <label>Monto a pagar (Lps):</label>
+                <input type="number" id="monto" placeholder="Ej: 80" step="0.01">
+                
+                <button class="btn-pagar" onclick="procesarPago()">REGISTRAR PAGO</button>
+                <button class="btn-imprimir" onclick="generarRecibo()">IMPRIMIR RECIBO</button>
+                <button class="btn-solvencia" onclick="generarSolvencia()">IMPRIMIR SOLVENCIA</button>
+            </div>
+        </div>
+
+        <!-- 3. MÓDULO DE REPORTE POR GRADOS -->
+        <div id="vista-grados" class="vista-modulo">
+            <div class="caja">
+                <h2 id="titulo-grados">Reporte de Alumnos por Grado (2026)</h2>
+                <label style="display:block; margin-bottom:5px; font-weight:bold;">Seleccione Grado:</label>
+                
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: start;">
+                    <select id="filtroGrado" onchange="consultarPorGrado()">
+                        <option value="">-- Seleccionar --</option>
+                        <option>Primero</option><option>Segundo</option><option>Tercero</option>
+                        <option>Cuarto</option><option>Quinto</option><option>Sexto</option>
+                    </select>
+                    
+                    <button onclick="imprimirReporteCompleto()" style="background: #27ae60; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px;">
+                        🖨️ Imprimir Reporte Completo
+                    </button>
+                </div>
+
+                <div class="tabla-scroll">
+                    <table id="tablaGrados">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nombre Alumno</th>
+                                <th>Grado</th>
+                                <th>Encargado</th>
+                                <th>Teléfono</th>
+                                <th>Saldo</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpoTabla"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // =========================================================================
+        // PEGA AQUÍ LAS MISMAS CREDENCIALES DE GOOGLE CLOUD QUE EN activar.html
+        // =========================================================================
+        const CLIENT_ID = "1012982590596-8eg9d0an1pm8rvtdbki679vjl7hcn3ib.apps.googleusercontent.com";
+        const API_KEY = "AIzaSyAX0cL6MjYf9aUt-knK8DjCy2I0WYN8_cQ";
+        // =========================================================================
+
+        const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
+        const mesesNombres = ["FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE"];
+        const mesesCapital = ["Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre"];
+
+        // Obtener el ID de la hoja del cliente desde la URL (?id=...) o desde localStorage
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("id")) {
+            localStorage.setItem("spreadsheetIdEscuela", urlParams.get("id"));
+        }
+        const SPREADSHEET_ID = urlParams.get("id") || localStorage.getItem("spreadsheetIdEscuela");
+
+        let CONFIG_ESCUELA = "Centro Educativo";
+        let CONFIG_DIRECCION = "";
+        let mensualidadConfig = 80;
+        let tokenClient;
+        let gapiInited = false;
+        let gisInited = false;
+
+        window.onload = function() {
+            if (!SPREADSHEET_ID) {
+                document.getElementById("textoAuthEstado").innerHTML = "⚠️ No se encontró una hoja vinculada. Por favor registre su escuela primero en <b>activar.html</b>.";
+                document.getElementById("btnConectarDrive").style.display = "none";
+                return;
+            }
+
+            gapi.load('client', async () => {
+                await gapi.client.init({
+                    apiKey: API_KEY,
+                    discoveryDocs: ['https://sheets.googleapis.com/$discovery/rest?version=v4'],
+                });
+                gapiInited = true;
+            });
+
+            tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: CLIENT_ID,
+                scope: SCOPES,
+                callback: async (resp) => {
+                    if (resp.error !== undefined) {
+                        alert("No se autorizó el acceso con Google.");
+                        return;
+                    }
+                    document.getElementById("overlayConexion").style.display = "none";
+                    await cargarConfiguracionEscuela();
+                    await inicializarDatosPagos();
+                },
+            });
+            gisInited = true;
+        };
+
+        function autorizarAccesoDrive() {
+            if (!gapiInited || !gisInited) {
+                return alert("Cargando servicios de Google, intente de nuevo en un segundo.");
+            }
+            // Solicita el token de sesión del director (sin volver a pedir consentimiento si ya lo dio)
+            tokenClient.requestAccessToken({ prompt: '' });
+        }
+
+        async function cargarConfiguracionEscuela() {
+            try {
+                const res = await gapi.client.sheets.spreadsheets.values.get({
+                    spreadsheetId: SPREADSHEET_ID,
+                    range: "Configuracion!A2:B6"
+                });
+                const filas = res.result.values || [];
+                filas.forEach(fila => {
+                    const clave = (fila[0] || "").toUpperCase();
+                    const valor = fila[1] || "";
+                    if (clave === "ESCUELA" && valor) CONFIG_ESCUELA = valor;
+                    if (clave === "DIRECCION") CONFIG_DIRECCION = valor;
+                    if (clave === "MENSUALIDAD" && valor) mensualidadConfig = parseFloat(valor) || 80;
+                    if (clave === "ANIO_DEFAULT" && valor) {
+    const selectAnio = document.getElementById("anioActivo");
+    if ([...selectAnio.options].some(opt => opt.value === valor)) {
+        selectAnio.value = valor;
+    }
+}
+                    if (clave === "LOGO" && valor) {
+                        document.getElementById("contenedorLogoSidebar").innerHTML = `<img src="${valor}" width="80" style="border-radius:8px;">`;
+                    }
+                });
+                document.getElementById("sidebar-titulo-dinamico").innerHTML = `ADMINISTRACIÓN<br>${CONFIG_ESCUELA}`;
+                document.getElementById("monto").placeholder = `Ej: ${mensualidadConfig}`;
+                actualizarTextosAnio();
+            } catch (e) {
+                console.error("Error leyendo configuración:", e);
+            }
+        }
+
+        function getAnio() {
+            return document.getElementById("anioActivo").value;
+        }
+
+        function getNombreHoja() {
+            return `Matricula ${getAnio()}`;
+        }
+
+        function actualizarTextosAnio() {
+            const anio = getAnio();
+            document.title = `Administración ${CONFIG_ESCUELA} ${anio}`;
+            document.getElementById("titulo-matricula").innerText = `Nueva Matrícula ${anio}`;
+            document.getElementById("btnEnviar").innerText = `REGISTRAR MATRÍCULA ${anio}`;
+            document.getElementById("titulo-pagos").innerText = `Control de Pagos ${anio}`;
+            document.getElementById("titulo-grados").innerText = `Reporte de Alumnos por Grado (${anio})`;
+            document.getElementById("footer-anio").innerText = `© ${anio} ${CONFIG_ESCUELA}`;
+        }
+
+        async function cambiarAnio() {
+            actualizarTextosAnio();
+
+            for (let i = 0; i < 10; i++) {
+                const div = document.getElementById(`p${i+1}`);
+                div.className = "mes";
+                div.innerHTML = mesesNombres[i];
+            }
+            document.getElementById("listaEncargados").value = "";
+
+            await inicializarDatosPagos();
+
+            if (document.getElementById("filtroGrado").value) {
+                consultarPorGrado();
+            } else {
+                document.getElementById("cuerpoTabla").innerHTML = "";
+            }
+        }
+
+        function navegarModulo(modulo, boton) {
+            document.querySelectorAll(".vista-modulo").forEach(v => v.classList.remove("activa"));
+            document.querySelectorAll(".boton-nav").forEach(b => b.classList.remove("active"));
+            
+            document.getElementById("vista-" + modulo).classList.add("activa");
+            boton.classList.add("active");
+
+            if (modulo === "pagos") {
+                inicializarDatosPagos();
+            }
+        }
+
+        async function obtenerFilasHoja(nombreHoja) {
+            try {
+                const res = await gapi.client.sheets.spreadsheets.values.get({
+                    spreadsheetId: SPREADSHEET_ID,
+                    range: `${nombreHoja}!A1:T`
+                });
+                return res.result.values || [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        async function inicializarDatosPagos() {
+            const select = document.getElementById("listaEncargados");
+            const seleccionPrevia = select.value;
+            const rows = await obtenerFilasHoja(getNombreHoja());
+
+            const nombresSet = new Set();
+            for (let i = 1; i < rows.length; i++) {
+                if (rows[i][7]) nombresSet.add(rows[i][7].toString().trim());
+            }
+
+            const nombres = Array.from(nombresSet).sort();
+            select.innerHTML = '<option value="">-- Seleccionar --</option>';
+            nombres.forEach(n => {
+                let opt = document.createElement("option");
+                opt.value = n;
+                opt.innerText = n;
+                select.appendChild(opt);
+            });
+            if (seleccionPrevia && nombres.includes(seleccionPrevia)) {
+                select.value = seleccionPrevia;
+            }
+        }
+
+        /* =========================================================
+           MÓDULO 1: MATRÍCULA
+           ========================================================= */
+        async function importarDatosAnteriores() {
+            const id = document.getElementById("idAlumno").value.trim();
+            const anioAnterior = (parseInt(getAnio(), 10) - 1).toString();
+            if (!id) return alert("Ingrese el ID del alumno");
+            
+            const btn = document.querySelector("#vista-matricula .btn-buscar");
+            btn.innerText = "...";
+            
+            const rows = await obtenerFilasHoja(`Matricula ${anioAnterior}`);
+            btn.innerText = "BUSCAR";
+
+            for (let i = 1; i < rows.length; i++) {
+                if ((rows[i][0] || "").toString().trim() === id) {
+                    document.getElementsByName("Nombre Alumno")[0].value = rows[i][1] || "";
+                    document.getElementsByName("Sexo")[0].value = rows[i][3] || "";
+                    document.getElementsByName("Fecha Nacimiento")[0].value = rows[i][4] || "";
+                    calcularEdad();
+                    return alert("✅ Alumno encontrado.");
+                }
+            }
+            alert("❌ No encontrado en el año anterior.");
+        }
+
+        function calcularEdad() {
+            const fechaVal = document.getElementsByName("Fecha Nacimiento")[0].value;
+            if (!fechaVal) return;
+            const nacimiento = new Date(fechaVal);
+            const hoy = new Date();
+            let edad = hoy.getFullYear() - nacimiento.getFullYear();
+            if (hoy.getMonth() < nacimiento.getMonth() || (hoy.getMonth() === nacimiento.getMonth() && hoy.getDate() < nacimiento.getDate())) { edad--; }
+            document.getElementById("edad").value = edad + " años";
+        }
+
+        function limpiarSoloAlumno() {
+            document.getElementById("idAlumno").value = "";
+            document.getElementsByName("Nombre Alumno")[0].value = "";
+            document.getElementsByName("Grado")[0].value = "";
+            document.getElementsByName("Sexo")[0].value = "";
+            document.getElementsByName("Fecha Nacimiento")[0].value = "";
+            document.getElementById("edad").value = "";
+            document.getElementById("idAlumno").focus();
+        }
+
+        function limpiarFormularioMatricula() {
+            const form = document.getElementById("formMatricula");
+            form.reset();
+            document.getElementById("edad").value = "";
+            ["Id Encargado", "Telefono", "Nombre Encargado", "Parentesco"].forEach(campo => {
+                const el = document.getElementsByName(campo)[0];
+                el.disabled = false;
+                el.readOnly = false;
+                el.style.background = "";
+            });
+            document.getElementById("idAlumno").focus();
+        }
+
+        async function registrarMatricula() {
+            const form = document.getElementById("formMatricula");
+            const btn = document.getElementById("btnEnviar");
+            const anio = getAnio();
+            if (!form.checkValidity()) { form.reportValidity(); return; }
+            
+            btn.innerText = "Procesando...";
+            btn.disabled = true;
+
+            const fd = new FormData(form);
+            const idAlumnoVal = (fd.get("Id Alumno") || "").toString().trim();
+            const idEncargadoVal = (fd.get("Id Encargado") || "").toString().trim();
+
+            const nuevaFila = [
+                idAlumnoVal ? "'" + idAlumnoVal : "",
+                fd.get("Nombre Alumno") || "",
+                fd.get("Grado") || "",
+                fd.get("Sexo") || "",
+                fd.get("Fecha Nacimiento") || "",
+                fd.get("Edad") || "",
+                idEncargadoVal ? "'" + idEncargadoVal : "",
+                fd.get("Nombre Encargado") || "",
+                fd.get("Telefono") || "",
+                "", "", "", "", "", "", "", "", "", "",
+                fd.get("Parentesco") || ""
+            ];
+
+            try {
+                await gapi.client.sheets.spreadsheets.values.append({
+                    spreadsheetId: SPREADSHEET_ID,
+                    range: `${getNombreHoja()}!A:T`,
+                    valueInputOption: "USER_ENTERED",
+                    resource: { values: [nuevaFila] }
+                });
+
+                alert(`🎉 ¡Matrícula ${anio} registrada correctamente!\nSi desea matricular otro hermano, ingrese los datos del siguiente alumno o presione LIMPIAR para un nuevo encargado.`);
+                limpiarSoloAlumno();
+                ["Id Encargado", "Telefono", "Nombre Encargado"].forEach(campo => {
+                    const el = document.getElementsByName(campo)[0];
+                    el.readOnly = true;
+                    el.style.background = "#f1f5f9";
+                });
+            } catch (err) {
+                console.error(err);
+                alert("Error al guardar la matrícula.");
+            } finally {
+                btn.innerText = `REGISTRAR MATRÍCULA ${anio}`;
+                btn.disabled = false;
+            }
+        }
+
+        function calcularEdadDesdeFecha(fechaVal) {
+            if (!fechaVal) return "";
+            const nacimiento = new Date(fechaVal);
+            if (isNaN(nacimiento.getTime())) return "";
+            const hoy = new Date();
+            let edad = hoy.getFullYear() - nacimiento.getFullYear();
+            if (hoy.getMonth() < nacimiento.getMonth() || (hoy.getMonth() === nacimiento.getMonth() && hoy.getDate() < nacimiento.getDate())) {
+                edad--;
+            }
+            return edad + " años";
+        }
+
+        async function imprimirHojaMatricula() {
+            const grado = document.getElementById("gradoHojaMatricula").value;
+            const anio = getAnio();
+            if (!grado) {
+                alert("Por favor seleccione un grado de la lista desplegable.");
+                return;
+            }
+
+            // Abrir ventana de impresión inmediatamente para compatibilidad total con Safari en iPhone
+            const ventana = window.open('', '_blank');
+            ventana.document.write('<p style="font-family:sans-serif;padding:20px;">⏳ Generando Hoja de Matrícula, por favor espere...</p>');
+
+            const btn = document.getElementById("btnImprimirHoja");
+            const textoOriginal = btn.innerText;
+            btn.innerText = "⏳ Cargando...";
+            btn.disabled = true;
+
+            try {
+                const rows = await obtenerFilasHoja(getNombreHoja());
+                const gradoBuscado = grado.trim().toLowerCase();
+                const data = [];
+
+                for (let i = 1; i < rows.length; i++) {
+                    if ((rows[i][2] || "").toString().trim().toLowerCase() === gradoBuscado) {
+                        data.push({
+                            id: rows[i][0] || "",
+                            nombre: rows[i][1] || "",
+                            sexo: rows[i][3] || "",
+                            nacimiento: rows[i][4] || "",
+                            edad: rows[i][5] || "",
+                            idEncargado: rows[i][6] || "",
+                            encargado: rows[i][7] || "",
+                            telefono: rows[i][8] || "",
+                            parentesco: rows[i][19] || ""
+                        });
+                    }
+                }
+
+                // Ordenar por sexo (Femenino primero, luego Masculino) y alfabéticamente por nombre
+                data.sort((a, b) => {
+                    let sA = a.sexo.toUpperCase();
+                    let sB = b.sexo.toUpperCase();
+                    if (sA < sB) return -1;
+                    if (sA > sB) return 1;
+                    return a.nombre.localeCompare(b.nombre);
+                });
+
+                let filasHTML = "";
+                data.forEach((alumno, index) => {
+                    const edadCalc = alumno.edad || calcularEdadDesdeFecha(alumno.nacimiento);
+                    filasHTML += `
+                        <tr>
+                            <td style="text-align:center;">${index + 1}</td>
+                            <td>${alumno.id}</td>
+                            <td>${alumno.nombre}</td>
+                            <td>${alumno.sexo}</td>
+                            <td>${alumno.nacimiento}</td>
+                            <td>${edadCalc}</td>
+                            <td>${alumno.idEncargado}</td>
+                            <td>${alumno.encargado}</td>
+                            <td>${alumno.telefono}</td>
+                            <td>${alumno.parentesco}</td>
+                        </tr>
+                    `;
+                });
+
+                if (data.length === 0) {
+                    filasHTML = `<tr><td colspan="10" style="text-align:center; padding: 15px;">No hay alumnos matriculados en ${grado} Grado (${anio}).</td></tr>`;
+                }
+
+                ventana.document.open();
+                ventana.document.write(`
+                    <html>
+                    <head>
+                        <title>Hoja de Matrícula - ${grado} Grado (${anio})</title>
+                        <style>
+                            @page { size: letter landscape; margin: 1.2cm; }
+                            body { font-family: Arial, sans-serif; color: #000; margin: 0; padding: 10px; }
+                            h2, h3 { text-align: center; margin: 4px 0; color: #1a252f; }
+                            h2 { font-size: 15pt; }
+                            h3 { font-size: 12pt; }
+                            .meta { display: flex; justify-content: space-between; font-size: 10pt; margin: 12px 0 8px 0; font-weight: bold; }
+                            table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+                            th, td { border: 1px solid #333; padding: 6px 5px; text-align: left; }
+                            th { background-color: #e2e8f0; font-weight: bold; text-align: center; }
+                            .footer { margin-top: 25px; font-size: 9pt; text-align: center; color: #555; }
+                        </style>
+                    </head>
+                    <body>
+                        <h2>${CONFIG_ESCUELA.toUpperCase()}</h2>
+                        <h3>HOJA DE MATRÍCULA - ${grado.toUpperCase()} GRADO (${anio})</h3>
+                        <div class="meta">
+                            <span>Total Matriculados: ${data.length}</span>
+                            <span>Fecha de impresión: ${new Date().toLocaleDateString('es-HN')}</span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>No</th>
+                                    <th>Id Alumno</th>
+                                    <th>Nombre Alumno</th>
+                                    <th>Sexo</th>
+                                    <th>Fecha Nac</th>
+                                    <th>Edad</th>
+                                    <th>Id Encargado</th>
+                                    <th>Encargado</th>
+                                    <th>Teléfono</th>
+                                    <th>Parentesco</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${filasHTML}
+                            </tbody>
+                        </table>
+                        <div class="footer">© ${anio} ${CONFIG_ESCUELA} - ${CONFIG_DIRECCION}</div>
+                    </body>
+                    </html>
+                `);
+                ventana.document.close();
+                setTimeout(() => { ventana.print(); }, 400);
+            } catch (err) {
+                ventana.close();
+                alert("Error al generar la hoja de matrícula.");
+            } finally {
+                btn.innerText = textoOriginal;
+                btn.disabled = false;
+            }
+        }
+
+        /* =========================================================
+           MÓDULO 2: PAGOS
+           ========================================================= */
+        async function obtenerDatosFamilia(nombreEncargado) {
+            const rows = await obtenerFilasHoja(getNombreHoja());
+            const buscado = nombreEncargado.trim().toLowerCase();
+            const alumnos = [];
+            const pagos = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+            for (let i = 1; i < rows.length; i++) {
+                if ((rows[i][7] || "").toString().trim().toLowerCase() === buscado) {
+                    alumnos.push(rows[i][1] || "");
+                    for (let m = 0; m < 10; m++) {
+                        pagos[m] += (parseFloat(rows[i][m + 9]) || 0);
+                    }
+                }
+            }
+            return { alumnos, pagos };
+        }
+
+        async function cargarEstadoPagos() {
+            const nombre = document.getElementById("listaEncargados").value;
+            if (!nombre) return;
+
+            const data = await obtenerDatosFamilia(nombre);
+            for (let i = 0; i < 10; i++) {
+                const div = document.getElementById(`p${i+1}`);
+                const valorPagado = data.pagos[i];
+
+                if (valorPagado >= mensualidadConfig) {
+                    div.className = "mes pagado";
+                    div.innerHTML = `${mesesNombres[i]}<br><small>L. ${valorPagado.toFixed(2)}</small>`;
+                } else if (valorPagado > 0) {
+                    div.className = "mes abono";
+                    div.innerHTML = `${mesesNombres[i]}<br><small>ABONO L. ${valorPagado.toFixed(2)}</small>`;
+                } else {
+                    div.className = "mes pendiente";
+                    div.innerHTML = mesesNombres[i];
+                }
+            }
+        }
+
+        async function procesarPago() {
+            const nombre = document.getElementById("listaEncargados").value;
+            let montoRestante = parseFloat(document.getElementById("monto").value);
+            if (!nombre || isNaN(montoRestante) || montoRestante <= 0) {
+                return alert("Seleccione un encargado e ingrese un monto válido");
+            }
+
+            const hoja = getNombreHoja();
+            const rows = await obtenerFilasHoja(hoja);
+            const buscado = nombre.trim().toLowerCase();
+
+            let filaDestinoIndex = -1;
+            const pagosConsolidados = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            const filasHermanos = [];
+
+            for (let i = 1; i < rows.length; i++) {
+                if ((rows[i][7] || "").toString().trim().toLowerCase() === buscado) {
+                    if (filaDestinoIndex === -1) filaDestinoIndex = i;
+                    else filasHermanos.push(i);
+
+                    for (let m = 0; m < 10; m++) {
+                        pagosConsolidados[m] += (parseFloat(rows[i][m + 9]) || 0);
+                    }
+                }
+            }
+
+            if (filaDestinoIndex === -1) return alert("Encargado no encontrado.");
+
+            for (let m = 0; m < 10; m++) {
+                if (pagosConsolidados[m] < mensualidadConfig) {
+                    const espacio = mensualidadConfig - pagosConsolidados[m];
+                    if (montoRestante >= espacio) {
+                        pagosConsolidados[m] = mensualidadConfig;
+                        montoRestante -= espacio;
+                    } else {
+                        pagosConsolidados[m] += montoRestante;
+                        montoRestante = 0;
+                    }
+                }
+                if (montoRestante <= 0) break;
+            }
+
+            const filaGuardar = pagosConsolidados.map(v => v > 0 ? v : "");
+            const updates = [{
+                range: `${hoja}!J${filaDestinoIndex + 1}:S${filaDestinoIndex + 1}`,
+                values: [filaGuardar]
+            }];
+
+            filasHermanos.forEach(idx => {
+                updates.push({
+                    range: `${hoja}!J${idx + 1}:S${idx + 1}`,
+                    values: [["", "", "", "", "", "", "", "", "", ""]]
+                });
+            });
+
+            await gapi.client.sheets.spreadsheets.values.batchUpdate({
+                spreadsheetId: SPREADSHEET_ID,
+                resource: { valueInputOption: "USER_ENTERED", data: updates }
+            });
+
+            alert("✅ Pago registrado correctamente.");
+            cargarEstadoPagos();
+        }
+
+        async function generarRecibo() {
+            const nombreEncargado = document.getElementById("listaEncargados").value;
+            const montoIngresado = parseFloat(document.getElementById("monto").value);
+            const anio = getAnio();
+            if (!nombreEncargado || isNaN(montoIngresado) || montoIngresado <= 0) {
+                return alert("Seleccione un encargado e ingrese el monto ingresado para el recibo.");
+            }
+
+            const ventana = window.open('', '_blank');
+            ventana.document.write('<p style="font-family:sans-serif;padding:20px;">⏳ Generando Recibo...</p>');
+
+            const data = await obtenerDatosFamilia(nombreEncargado);
+            const fecha = new Date().toLocaleDateString('es-HN');
+
+            let mesesPagadosCompletos = [];
+            let abonosRealizados = [];
+            let sumaTotalPagada = 0;
+
+            data.pagos.forEach((pago, idx) => {
+                sumaTotalPagada += pago;
+                if (pago >= mensualidadConfig) {
+                    mesesPagadosCompletos.push(mesesNombres[idx]);
+                } else if (pago > 0) {
+                    abonosRealizados.push(`${mesesNombres[idx]} (L. ${pago.toFixed(2)})`);
+                }
+            });
+
+            const cobroAnualTotal = 10 * mensualidadConfig;
+            const saldoPendiente = Math.max(0, cobroAnualTotal - sumaTotalPagada);
+            const textoMeses = mesesPagadosCompletos.length > 0 ? mesesPagadosCompletos.join(", ") : "Ninguno";
+            const textoAbonos = abonosRealizados.length > 0 ? abonosRealizados.join(", ") : "Sin abonos pendientes";
+
+            const diseñoRecibo = `
+                <div class="recibo-box">
+                    <div class="top-row">
+                        <div class="header-titles">
+                            <div class="sociedad">SOCIEDAD DE PADRES DE FAMILIA</div>
+                            <div class="escuela">${CONFIG_ESCUELA.toUpperCase()}</div>
+                            <div class="sub-title">COMPROBANTE DE PAGO DE MENSUALIDADES ${anio}</div>
+                        </div>
+                        <div class="monto-badge">
+                            <span class="monto-lbl">TOTAL RECIBIDO</span>
+                            <span class="monto-val">L. ${montoIngresado.toFixed(2)}</span>
+                        </div>
+                    </div>
+
+                    <div class="grid-datos">
+                        <div class="fila"><span class="label">FECHA:</span> <span class="valor">${fecha}</span></div>
+                        <div class="fila"><span class="label">RECIBIMOS DE:</span> <span class="valor capital">${nombreEncargado}</span></div>
+                        <div class="fila"><span class="label">CANTIDAD EN LETRAS:</span> <span class="valor">Lempiras ${montoIngresado.toFixed(2)}</span></div>
+                        <div class="fila"><span class="label">ALUMNO(S):</span> <span class="valor capital">${data.alumnos.join(", ")}</span></div>
+                        <div class="fila"><span class="label">MESES PAGADOS:</span> <span class="valor badge-text">${textoMeses}</span></div>
+                        <div class="fila"><span class="label">ABONOS REALIZADOS:</span> <span class="valor">${textoAbonos}</span></div>
+                        <div class="fila saldo-row"><span class="label">SALDO PENDIENTE:</span> <span class="valor destacada">L. ${saldoPendiente.toFixed(2)}</span></div>
+                    </div>
+
+                    <div class="firma-container">
+                        <div class="linea-firma"></div>
+                        <div class="label-firma">TESORERA SOCIEDAD DE PADRES</div>
+                    </div>
+                </div>
+            `;
+
+            ventana.document.open();
+            ventana.document.write(`
+                <html>
+                <head>
+                    <title>Recibo de Pago ${anio}</title>
+                    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+                    <style>
+                        * { box-sizing: border-box; }
+                        body { font-family: 'Inter', system-ui, sans-serif; padding: 15px; margin: 0; background: #fff; color: #111; }
+                        .recibo-box { border: 2px solid #000; border-radius: 10px; padding: 24px; max-width: 720px; margin: 10px auto; background: #fff; }
+                        .top-row { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #222; padding-bottom: 16px; margin-bottom: 18px; }
+                        .header-titles { text-align: left; }
+                        .sociedad { font-size: 0.75rem; font-weight: 700; color: #555; letter-spacing: 1px; text-transform: uppercase; }
+                        .escuela { font-size: 1.15rem; font-weight: 800; color: #000; margin: 3px 0; }
+                        .sub-title { font-size: 0.85rem; font-weight: 700; color: #333; letter-spacing: 0.5px; }
+                        .monto-badge { border: 2px solid #000; background: #f1f1f1; border-radius: 8px; padding: 8px 16px; text-align: center; }
+                        .monto-lbl { display: block; font-size: 0.65rem; font-weight: 800; color: #333; letter-spacing: 0.5px; }
+                        .monto-val { font-size: 1.35rem; font-weight: 800; color: #000; }
+                        .grid-datos { display: flex; flex-direction: column; gap: 10px; }
+                        .fila { display: flex; border-bottom: 1px dashed #aaa; padding-bottom: 6px; font-size: 0.9rem; }
+                        .label { font-weight: 700; width: 210px; color: #333; flex-shrink: 0; font-size: 0.82rem; }
+                        .valor { font-weight: 500; color: #000; }
+                        .capital { text-transform: uppercase; }
+                        .destacada { font-weight: 800; color: #000; }
+                        .badge-text { font-weight: 700; color: #111; }
+                        .saldo-row { border-bottom: none; }
+                        .firma-container { margin-top: 40px; text-align: center; }
+                        .linea-firma { width: 220px; border-top: 1.5px solid #000; margin: 0 auto 6px auto; }
+                        .label-firma { font-size: 0.75rem; font-weight: 700; color: #333; letter-spacing: 0.5px; }
+                        .divisor { border-top: 2px dashed #666; margin: 20px 0; position: relative; text-align: center; }
+                        .divisor:after { content: '✂  CORTE AQUÍ'; position: absolute; top: -10px; left: 50%; transform: translateX(-50%); background: #fff; padding: 0 12px; font-size: 11px; font-weight: 700; color: #444; }
+                    </style>
+                </head>
+                <body>
+                    ${diseñoRecibo}
+                    <div class="divisor"></div>
+                    ${diseñoRecibo}
+                </body>
+                </html>
+            `);
+            ventana.document.close();
+            setTimeout(() => { ventana.print(); }, 500);
+        }
+
+        async function generarSolvencia() {
+            const nombreEncargado = document.getElementById("listaEncargados").value;
+            const anio = getAnio();
+            if (!nombreEncargado) {
+                return alert("Seleccione un encargado para generar la solvencia.");
+            }
+
+            const data = await obtenerDatosFamilia(nombreEncargado);
+            const sumaTotalPagada = data.pagos.reduce((acc, v) => acc + v, 0);
+            const cobroAnualTotal = 10 * mensualidadConfig;
+            const saldoPendiente = Math.max(0, cobroAnualTotal - sumaTotalPagada);
+
+            if (saldoPendiente > 0) {
+                return alert(`NO SE PUEDE GENERAR LA SOLVENCIA. EL ENCARGADO TIENE UN SALDO PENDIENTE DE L. ${saldoPendiente.toFixed(2)}.`);
+            }
+
+            const alumnosTexto = data.alumnos.length > 0
+                ? `<div class="sub-alumno">(Encargado(a) de: ${data.alumnos.join(", ")})</div>`
+                : "";
+            const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: '2-digit' };
+            const fechaHoy = new Date().toLocaleDateString('es-HN', opcionesFecha);
+
+            const ventana = window.open('', '_blank');
+            ventana.document.write(`
+                <html>
+                <head>
+                    <title>Constancia de Solvencia ${anio} - ${nombreEncargado}</title>
+                    <style>
+                        @page { size: letter; margin: 2cm; }
+                        body { font-family: 'Arial', Times, serif; color: #000; margin: 0; padding: 40px 50px; background: #fff; line-height: 1.8; }
+                        .encabezado { text-align: center; font-weight: bold; font-size: 16pt; line-height: 1.4; margin-bottom: 50px; }
+                        .titulo { text-align: center; font-weight: bold; font-size: 18pt; text-decoration: underline; letter-spacing: 1px; margin-bottom: 45px; }
+                        .cuerpo { font-size: 14pt; text-align: justify; }
+                        .bloque-nombre { text-align: center; margin: 35px 0; }
+                        .nombre-destacado { font-size: 15pt; font-weight: bold; text-transform: uppercase; border-bottom: 1.5px solid #000; display: inline-block; padding: 0 35px 4px 35px; }
+                        .sub-alumno { font-size: 14pt; margin-top: 6px; text-transform: uppercase; }
+                        .firmas { margin-top: 120px; display: flex; justify-content: space-between; padding: 0 30px; }
+                        .firma-col { width: 220px; text-align: center; border-top: 1.5px solid #000; padding-top: 8px; font-size: 13pt; font-weight: bold; }
+                    </style>
+                </head>
+                <body>
+                    <div class="encabezado">
+                        SOCIEDAD DE PADRES DE FAMILIA<br>
+                        ${CONFIG_ESCUELA.toUpperCase()}<br>
+                        ${CONFIG_DIRECCION}
+                    </div>
+
+                    <div class="titulo">CONSTANCIA DE SOLVENCIA</div>
+
+                    <div class="cuerpo">
+                        La Sociedad de Padres de Familia de ${CONFIG_ESCUELA}, de ${CONFIG_DIRECCION}, hace constar que:
+                    </div>
+
+                    <div class="bloque-nombre">
+                        <div class="nombre-destacado">${nombreEncargado}</div>
+                        ${alumnosTexto}
+                    </div>
+
+                    <div class="cuerpo">
+                        ha cumplido con todos los pagos de mensualidades, acordadas por la Sociedad de Padres de Familia de este centro, correspondientes al año ${anio}. Y para los fines que el interesado estime conveniente, se le extiende la presente en ${CONFIG_DIRECCION}, el día ${fechaHoy}.
+                    </div>
+
+                    <div class="firmas">
+                        <div class="firma-col">Presidenta</div>
+                        <div class="firma-col">Tesorera</div>
+                    </div>
+                </body>
+                </html>
+            `);
+            ventana.document.close();
+            setTimeout(() => { ventana.print(); }, 500);
+        }
+
+        /* =========================================================
+           MÓDULO 3: REPORTE POR GRADOS
+           ========================================================= */
+        async function consultarPorGrado() {
+            const grado = document.getElementById("filtroGrado").value;
+            const anio = getAnio();
+            if (!grado) return;
+
+            const tabla = document.getElementById("cuerpoTabla");
+            tabla.innerHTML = "<tr><td colspan='7' style='text-align:center'>Cargando datos...</td></tr>";
+
+            const rows = await obtenerFilasHoja(getNombreHoja());
+            const hoy = new Date();
+            const anioReal = hoy.getFullYear();
+            const anioNum = parseInt(anio, 10);
+            const diaActual = hoy.getDate();
+            const mesActualIndex = hoy.getMonth() - 1;
+
+            const pagosPorEncargado = {};
+            for (let i = 1; i < rows.length; i++) {
+                const encKey = (rows[i][7] || "").toString().trim().toLowerCase();
+                if (!encKey) continue;
+                if (!pagosPorEncargado[encKey]) pagosPorEncargado[encKey] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                for (let c = 9; c <= 18; c++) {
+                    pagosPorEncargado[encKey][c - 9] += (parseFloat(rows[i][c]) || 0);
+                }
+            }
+
+            const gradoBuscado = grado.trim().toLowerCase();
+            const data = [];
+
+            for (let i = 1; i < rows.length; i++) {
+                if ((rows[i][2] || "").toString().trim().toLowerCase() === gradoBuscado) {
+                    const encKey = (rows[i][7] || "").toString().trim().toLowerCase();
+                    const pagosFamilia = pagosPorEncargado[encKey] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                    let saldoIndividual = 0;
+                    const mesesPendientesArr = [];
+
+                    for (let idx = 0; idx < 10; idx++) {
+                        let deberiaCobrarse = false;
+                        if (anioNum < anioReal) {
+                            deberiaCobrarse = true;
+                        } else if (anioNum === anioReal) {
+                            deberiaCobrarse = (idx < mesActualIndex) || (idx === mesActualIndex && diaActual > 5);
+                        }
+
+                        if (deberiaCobrarse && pagosFamilia[idx] < mensualidadConfig) {
+                            saldoIndividual += (mensualidadConfig - pagosFamilia[idx]);
+                            mesesPendientesArr.push(mesesCapital[idx]);
+                        }
+                    }
+
+                    data.push({
+                        id: rows[i][0] || "",
+                        nombre: rows[i][1] || "",
+                        grado: rows[i][2] || "",
+                        sexo: rows[i][3] || "M",
+                        encargado: rows[i][7] || "",
+                        telefono: rows[i][8] || "",
+                        saldo: saldoIndividual,
+                        meses: mesesPendientesArr.length > 0 ? mesesPendientesArr.join(", ") : "Al día"
+                    });
+                }
+            }
+
+            data.sort((a, b) => {
+                let sA = a.sexo.toUpperCase();
+                let sB = b.sexo.toUpperCase();
+                if (sA < sB) return -1;
+                if (sA > sB) return 1;
+                return a.nombre.localeCompare(b.nombre);
+            });
+
+            tabla.innerHTML = "";
+            data.forEach(alumno => {
+                const mensajeWA = `Estimado(a) ${alumno.encargado}, le saludamos de ${CONFIG_ESCUELA}. Le recordamos el saldo pendiente de L. ${alumno.saldo} correspondiente a ${alumno.nombre} (Año ${anio}). Favor ponerse al día. ¡Feliz día!`;
+                const urlWA = `https://wa.me/504${alumno.telefono}?text=${encodeURIComponent(mensajeWA)}`;
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${alumno.id}</td>
+                    <td>${alumno.nombre}</td>
+                    <td>${alumno.grado}</td>
+                    <td>${alumno.encargado}</td>
+                    <td>${alumno.telefono}</td>
+                    <td style="color: ${alumno.saldo > 0 ? 'red' : 'green'}; font-weight: bold;">L. ${alumno.saldo}</td>
+                    <td>
+                        <div style="display: flex; gap: 5px;">
+                            <button class="btn-imprimir" onclick="imprimirAviso('${alumno.nombre}', '${alumno.encargado}', ${alumno.saldo}, '${alumno.meses}')">🖨️ Aviso</button>
+                            ${alumno.saldo > 0 ? `<a href="${urlWA}" target="_blank" class="btn-whatsapp" onclick="marcarEnviado(this)">📲 WhatsApp</a>` : ''}
+                        </div>
+                    </td>
+                `;
+                tabla.appendChild(tr);
+            });
+        }
+
+        function marcarEnviado(btn) {
+            btn.classList.add("enviado");
+            btn.innerText = "✅ Enviado";
+        }
+
+        function imprimirReporteCompleto() {
+            const grado = document.getElementById("filtroGrado").value;
+            const anio = getAnio();
+            if (!grado) {
+                alert("Por favor seleccione un grado primero");
+                return;
+            }
+
+            const contenidoTabla = document.getElementById("tablaGrados").cloneNode(true);
+            const filas = contenidoTabla.querySelectorAll('tr');
+            filas.forEach(fila => {
+                if (fila.lastElementChild) fila.lastElementChild.remove();
+            });
+
+            const ventana = window.open('', '_blank');
+            ventana.document.write(`
+                <html>
+                <head>
+                    <title>Reporte de Grado - ${grado} (${anio})</title>
+                    <style>
+                        body { font-family: sans-serif; padding: 20px; }
+                        h2 { text-align: center; color: #2c3e50; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; font-size: 12px; }
+                        th { background-color: #f2f2f2; }
+                        .footer { margin-top: 30px; font-size: 10px; text-align: center; color: #666; }
+                    </style>
+                </head>
+                <body>
+                    <h2>SOCIEDAD DE PADRES - ${CONFIG_ESCUELA.toUpperCase()}</h2>
+                    <h3>Listado de Alumnos - ${grado} Grado (${anio})</h3>
+                    <p>Fecha de reporte: ${new Date().toLocaleDateString('es-HN')}</p>
+                    ${contenidoTabla.outerHTML}
+                    <div class="footer">© ${anio} ${CONFIG_ESCUELA} - ${CONFIG_DIRECCION}</div>
+                </body>
+                </html>
+            `);
+            ventana.document.close();
+            setTimeout(() => { ventana.print(); }, 400);
+        }
+
+        function imprimirAviso(alumno, encargado, saldo, meses) {
+            const anio = getAnio();
+            const ventana = window.open('', '_blank');
+            ventana.document.write(`
+                <html>
+                <head><title>Aviso de Cobro ${anio}</title>
+                <style>
+                    body { font-family: sans-serif; padding: 40px; border: 1px solid #000; }
+                    .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; }
+                    .monto { font-size: 1.5rem; font-weight: bold; text-align: right; margin: 20px 0; }
+                </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <h3>SOCIEDAD DE PADRES DE FAMILIA</h3>
+                        <h3>${CONFIG_ESCUELA.toUpperCase()}</h3>
+                        <h4>AVISO DE COBRO - AÑO ${anio}</h4>
+                    </div>
+                    <p>Estimado(a) encargado(a): <b>${encargado}</b></p>
+                    <p>Por este medio se le comunica que el alumno(a) <b>${alumno}</b> presenta un saldo pendiente de pago de mensualidades correspondientes al año ${anio}.</p>
+                    <div class="monto">TOTAL DEUDA: L. ${saldo}.00</div>
+                    <p><b>Meses pendientes:</b> ${meses || 'N/A'}</p>
+                    <p style="margin-top: 50px; text-align: center;">Favor presentarse a la brevedad posible para solventar su cuenta.</p>
+                </body>
+                </html>
+            `);
+            ventana.document.close();
+            setTimeout(() => { ventana.print(); }, 400);
+        }
+    </script>
+</body>
+</html>
