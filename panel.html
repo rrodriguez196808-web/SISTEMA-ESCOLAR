@@ -22,7 +22,7 @@
             --warning: #f59e0b;
         }
 
-        * { box-sizing: border-box; }
+- { box-sizing: border-box; }
 
         body { 
             font-family: 'Inter', 'Segoe UI', sans-serif; 
@@ -280,6 +280,70 @@
             #vista-grados h2 { font-size: 1.3rem; text-align: center; }
             #vista-grados select { max-width: 100%; height: 50px; }
         }
+
+        /* --- MODAL CONFIRMACIÓN DE PAGO --- */
+        .modal-pago-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(3px);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-pago-overlay.activo {
+            display: flex;
+        }
+        .modal-pago-box {
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 28px 24px;
+            width: 100%;
+            max-width: 390px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        .modal-pago-box h3 {
+            margin: 0 0 14px 0;
+            color: var(--secondary);
+            font-size: 1.35rem;
+        }
+        .modal-pago-resumen {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 20px;
+            color: var(--text-main);
+            font-size: 0.98rem;
+            line-height: 1.7;
+        }
+        .modal-pago-botones {
+            display: flex;
+            gap: 10px;
+        }
+        .modal-pago-botones button {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-pago-confirmar {
+            background: var(--success);
+            color: white;
+        }
+        .btn-pago-confirmar:hover { background: #059669; }
+        .btn-pago-cancelar {
+            background: #e2e8f0;
+            color: #334155;
+        }
+        .btn-pago-cancelar:hover { background: #cbd5e1; }
     </style>
 </head>
 <body>
@@ -447,7 +511,7 @@
                 <label>Monto a pagar (Lps):</label>
                 <input type="number" id="monto" placeholder="Ej: 80" step="0.01">
                 
-                <button class="btn-pagar" onclick="procesarPago()">REGISTRAR PAGO</button>
+                <button type="button" class="btn-pagar" onclick="abrirModalPago()">REGISTRAR PAGO</button>
                 <button class="btn-imprimir" onclick="generarRecibo()">IMPRIMIR RECIBO</button>
                 <button class="btn-solvencia" onclick="generarSolvencia()">IMPRIMIR SOLVENCIA</button>
             </div>
@@ -965,6 +1029,28 @@
             }
         }
 
+        function abrirModalPago() {
+            const nombre = document.getElementById("listaEncargados").value;
+            const monto = parseFloat(document.getElementById("monto").value);
+
+            if (!nombre || isNaN(monto) || monto <= 0) {
+                return alert("Seleccione un encargado e ingrese un monto válido");
+            }
+
+            document.getElementById("confEncargado").textContent = nombre;
+            document.getElementById("confMonto").textContent = monto.toFixed(2);
+            document.getElementById("modalConfirmarPago").classList.add("activo");
+        }
+
+        function cerrarModalPago() {
+            document.getElementById("modalConfirmarPago").classList.remove("activo");
+        }
+
+        function ejecutarPagoConfirmado() {
+            cerrarModalPago();
+            procesarPago();
+        }
+
         async function procesarPago() {
             const nombre = document.getElementById("listaEncargados").value;
             let montoRestante = parseFloat(document.getElementById("monto").value);
@@ -1099,7 +1185,7 @@
                     <title>Recibo de Pago ${anio}</title>
                     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
                     <style>
-                        * { box-sizing: border-box; }
+- { box-sizing: border-box; }
                         body { font-family: 'Inter', system-ui, sans-serif; padding: 15px; margin: 0; background: #fff; color: #111; }
                         .recibo-box { border: 2px solid #000; border-radius: 10px; padding: 24px; max-width: 720px; margin: 10px auto; background: #fff; }
                         .top-row { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #222; padding-bottom: 16px; margin-bottom: 18px; }
@@ -1382,5 +1468,20 @@
             setTimeout(() => { ventana.print(); }, 400);
         }
     </script>
+
+    <!-- MODAL DE CONFIRMACIÓN DE PAGO -->
+    <div id="modalConfirmarPago" class="modal-pago-overlay">
+        <div class="modal-pago-box">
+            <h3>¿Registrar pago?</h3>
+            <div class="modal-pago-resumen">
+                <div><strong>Encargado:</strong> <span id="confEncargado">-</span></div>
+                <div><strong>Monto:</strong> L. <span id="confMonto">0.00</span></div>
+            </div>
+            <div class="modal-pago-botones">
+                <button type="button" class="btn-pago-cancelar" onclick="cerrarModalPago()">Cancelar</button>
+                <button type="button" class="btn-pago-confirmar" onclick="ejecutarPagoConfirmado()">Aceptar</button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
