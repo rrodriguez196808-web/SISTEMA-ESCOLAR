@@ -1,362 +1,320 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Activar Sistema de Administración Escolar</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <!-- Librerías oficiales de Google Identity y Google API -->
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script src="https://apis.google.com/js/api.js" async defer></script>
+/**
+- SISTEMA ESCOLAR UNIVERSAL v2.0 - Plantilla Maestra Comercial
+- Todo en uno (Frontend + Backend unificados)
+ */
 
-    <style>
-        :root {
-            --primary: #3498db;
-            --secondary: #2c3e50;
-            --success: #10b981;
-            --bg: #f1f5f9;
+// =========================================================
+// CONFIGURACIÓN DEL CENTRO EDUCATIVO (EDITAR SOLO AQUÍ)
+// =========================================================
+var CONFIG_ESCUELA = "C.E.B.G. NOMBRE DE LA ESCUELA";
+var CONFIG_DIRECCION = "Aldea / Barrio, Municipio, Departamento.";
+var CONFIG_MENSUALIDAD = 80; // Valor mensual en Lempiras
+var CONFIG_PREFIJO_HOJA = "Matricula "; // Ej: "Matricula 2026", "Matricula 2027"
+var CONFIG_ANIO_DEFAULT = "2026";
+// Pega aquí el enlace directo del escudo o déjalo vacío "" para usar un ícono escolar por defecto
+var CONFIG_LOGO = ""; 
+// Opciones válidas: "Pre-Básica", "Básica", "Media" (puedes dejar uno o varios)
+var CONFIG_NIVELES = ["Pre-Básica", "Básica", "Media"];
+// =========================================================
+
+function doGet(e) {
+  var datos = e ? e.parameter : {};
+
+  // Si hay parámetros de consulta API, responder en JSON
+  if (datos.obtenerConfig || datos.lista || datos.buscarAlumno || datos.nombre || datos.verGrado) {
+    return procesarApiGet(datos);
+  }
+
+  // Si se abre en el navegador, servir la interfaz web directamente
+  var template = HtmlService.createTemplateFromFile('Index');
+  template.config = {
+    escuela: CONFIG_ESCUELA,
+    direccion: CONFIG_DIRECCION,
+    mensualidad: CONFIG_MENSUALIDAD,
+    anioDefault: CONFIG_ANIO_DEFAULT,
+    logo: CONFIG_LOGO,
+    niveles: CONFIG_NIVELES
+  };
+
+  return template.evaluate()
+    .setTitle("Administración - " + CONFIG_ESCUELA)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function obtenerHojaPorAnio(ss, anioParam) {
+  var anio = (anioParam || CONFIG_ANIO_DEFAULT).toString().trim();
+  var nombreHoja = CONFIG_PREFIJO_HOJA + anio;
+  return ss.getSheetByName(nombreHoja);
+}
+
+function procesarApiGet(datos) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var anioSeleccionado = (datos.anio || CONFIG_ANIO_DEFAULT).toString().trim();
+  var sheet = obtenerHojaPorAnio(ss, anioSeleccionado);
+
+  if (datos.obtenerConfig === "true") {
+    return ContentService.createTextOutput(JSON.stringify({
+      escuela: CONFIG_ESCUELA,
+      direccion: CONFIG_DIRECCION,
+      mensualidad: CONFIG_MENSUALIDAD,
+      logo: CONFIG_LOGO,
+      niveles: CONFIG_NIVELES,
+      hojaDatos: CONFIG_PREFIJO_HOJA + anioSeleccionado
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (!sheet) {
+    return ContentService.createTextOutput(JSON.stringify([]))
+            .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (datos.lista === "true") {
+    var range = sheet.getDataRange().getValues();
+    var nombres = [];
+    for (var i = 1; i < range.length; i++) {
+      if (range[i][7]) nombres.push(range[i][7].toString().trim());
+    }
+    return ContentService.createTextOutput(JSON.stringify([...new Set(nombres)]))
+            .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (datos.buscarAlumno === "true" && datos.id) {
+    var idBuscado = datos.id.toString().trim();
+    var anioAnterior = (parseInt(anioSeleccionado, 10) - 1).toString();
+    
+    var hojasBusqueda = [
+      ss.getSheetByName(CONFIG_PREFIJO_HOJA + anioAnterior),
+      ss.getSheetByName("Matricula Anterior")
+    ];
+
+    for (var h = 0; h < hojasBusqueda.length; h++) {
+      var hojaOrigen = hojasBusqueda[h];
+      if (!hojaOrigen) continue;
+      
+      var range = hojaOrigen.getDataRange().getValues();
+      for (var i = 1; i < range.length; i++) {
+        if (range[i][0].toString().trim() === idBuscado) {
+          return ContentService.createTextOutput(JSON.stringify({
+            nombre: range[i][1],
+            sexo: range[i][3],
+            nacimiento: range[i][4] ? Utilities.formatDate(new Date(range[i][4]), ss.getSpreadsheetTimeZone(), "yyyy-MM-dd") : ""
+          })).setMimeType(ContentService.MimeType.JSON);
         }
-        * { box-sizing: border-box; }
-        body {
-            font-family: 'Inter', sans-serif;
-            background: var(--bg);
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            color: #1e293b;
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({})).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (datos.nombre) {
+    var range = sheet.getDataRange().getValues();
+    var listaAlumnos = [];
+    var susPagos = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    var telefonoEncargado = "";
+    var nombreBuscado = datos.nombre.toString().trim().toLowerCase();
+
+    for (var i = 1; i < range.length; i++) {
+      var encargadoFila = (range[i][7] || "").toString().trim().toLowerCase();
+      if (encargadoFila === nombreBuscado) {
+        listaAlumnos.push(range[i][1]); 
+        if (!telefonoEncargado && range[i][8]) {
+          telefonoEncargado = range[i][8];
         }
-        .card {
-            background: white;
-            max-width: 540px;
-            width: 100%;
-            padding: 40px;
-            border-radius: 24px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.08);
+        var pagosFila = range[i].slice(9, 19);
+        for (var j = 0; j < pagosFila.length; j++) {
+          susPagos[j] += (Number(pagosFila[j]) || 0);
         }
-        .header {
-            text-align: center;
-            margin-bottom: 30px;
-        }
-        .icon-top {
-            width: 70px;
-            height: 70px;
-            background: #e0f2fe;
-            color: var(--primary);
-            border-radius: 20px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            margin-bottom: 15px;
-        }
-        h1 { font-size: 1.5rem; margin: 0 0 8px 0; color: var(--secondary); }
-        p.subtitle { font-size: 0.92rem; color: #64748b; margin: 0; line-height: 1.5; }
+      }
+    }
 
-        .form-group { margin-bottom: 18px; }
-        label {
-            display: block;
-            font-size: 0.85rem;
-            font-weight: 700;
-            color: #475569;
-            margin-bottom: 6px;
-        }
-        input {
-            width: 100%;
-            padding: 13px 15px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 12px;
-            font-size: 0.95rem;
-            font-family: inherit;
-            transition: 0.2s;
-        }
-        input:focus {
-            outline: none;
-            border-color: var(--primary);
-            background: #f8fafc;
-        }
+    var totalAnual = CONFIG_MENSUALIDAD * 10;
+    var totalPagado = 0;
+    for (var k = 0; k < susPagos.length; k++) {
+      totalPagado += susPagos[k];
+    }
+    var saldoPendiente = Math.max(0, totalAnual - totalPagado);
 
-        .security-note {
-            background: #f0fdf4;
-            border: 1px solid #bbf7d0;
-            color: #166534;
-            padding: 12px 15px;
-            border-radius: 12px;
-            font-size: 0.82rem;
-            display: flex;
-            gap: 10px;
-            align-items: flex-start;
-            margin: 20px 0;
-            line-height: 1.4;
-        }
+    return ContentService.createTextOutput(JSON.stringify({
+      alumnos: listaAlumnos, 
+      pagos: susPagos, 
+      totalAnual: totalAnual,
+      totalPagado: totalPagado,
+      saldo: saldoPendiente,
+      telefono: telefonoEncargado, 
+      escuela: CONFIG_ESCUELA,
+      direccion: CONFIG_DIRECCION,
+      mensualidad: CONFIG_MENSUALIDAD 
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
 
-        .btn-google {
-            width: 100%;
-            padding: 16px;
-            background: var(--secondary);
-            color: white;
-            border: none;
-            border-radius: 12px;
-            font-size: 1rem;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-            transition: 0.3s;
-            box-shadow: 0 10px 20px rgba(44, 62, 80, 0.2);
-        }
-        .btn-google:hover { background: #1a252f; transform: translateY(-2px); }
-        .btn-google:disabled { background: #94a3b8; cursor: not-allowed; transform: none; }
+  if (datos.verGrado) {
+    var range = sheet.getDataRange().getValues();
+    var resultados = [];
+    var mesesNombres = ["Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre"];
+    var hoy = new Date();
+    var anioReal = hoy.getFullYear();
+    var anioNum = parseInt(anioSeleccionado, 10);
+    var diaActual = hoy.getDate();
+    var mesActualIndex = hoy.getMonth() - 1; 
+    
+    var pagosPorEncargado = {};
+    for (var i = 1; i < range.length; i++) {
+      var encKey = (range[i][7] || "").toString().trim().toLowerCase();
+      if (!encKey) continue;
+      if (!pagosPorEncargado[encKey]) {
+        pagosPorEncargado[encKey] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      }
+      for (var c = 9; c <= 18; c++) {
+        pagosPorEncargado[encKey][c - 9] += (Number(range[i][c]) || 0);
+      }
+    }
 
-        /* Caja de resultado exitoso */
-        #resultadoBox {
-            display: none;
-            margin-top: 25px;
-            padding: 25px;
-            background: #f8fafc;
-            border: 2px solid var(--success);
-            border-radius: 16px;
-            text-align: center;
-        }
-        .link-generado {
-            width: 100%;
-            padding: 12px;
-            background: white;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            color: #0f172a;
-            margin: 12px 0;
-            text-align: center;
-            font-weight: 600;
-        }
-        .acciones-exito {
-            display: flex;
-            gap: 10px;
-            margin-top: 15px;
-        }
-        .btn-abrir, .btn-wa {
-            flex: 1;
-            padding: 13px;
-            border-radius: 10px;
-            font-weight: 700;
-            font-size: 0.9rem;
-            text-decoration: none;
-            color: white;
-            text-align: center;
-            cursor: pointer;
-            border: none;
-        }
-        .btn-abrir { background: var(--success); }
-        .btn-wa { background: #25D366; }
+    var gradoBuscado = datos.verGrado.toString().trim().toLowerCase();
+    for (var i = 1; i < range.length; i++) {
+      var gradoCelda = String(range[i][2]).trim().toLowerCase();
+      
+      if (gradoCelda === gradoBuscado) {
+        var encKey = (range[i][7] || "").toString().trim().toLowerCase();
+        var pagosFamilia = pagosPorEncargado[encKey] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        var saldoIndividual = 0;
+        var mesesPendientesArr = [];
 
-        #estadoTexto {
-            text-align: center;
-            font-size: 0.9rem;
-            font-weight: 600;
-            color: var(--primary);
-            margin-top: 15px;
-            display: none;
-        }
-    </style>
-</head>
-<body>
+        for (var indiceMes = 0; indiceMes < 10; indiceMes++) {
+          var deberiaCobrarse = false;
 
-<div class="card">
-    <div class="header">
-        <div class="icon-top"><i class="fas fa-school"></i></div>
-        <h1>Configurar Centro Educativo</h1>
-        <p class="subtitle">Crea tu sistema de matrícula y control de mensualidades en menos de 10 segundos.</p>
-    </div>
+          if (anioNum < anioReal) {
+            deberiaCobrarse = true;
+          } else if (anioNum === anioReal) {
+            deberiaCobrarse = (indiceMes < mesActualIndex) || (indiceMes === mesActualIndex && diaActual > 5);
+          }
 
-    <form id="formActivacion" onsubmit="event.preventDefault(); iniciarActivacion();">
-        <div class="form-group">
-            <label>Nombre del Centro Educativo</label>
-            <input type="text" id="nombreEscuela" placeholder="Ej: C.E.B.G. José Trinidad Cabañas" required>
-        </div>
-
-        <div class="form-group">
-            <label>Aldea / Barrio y Municipio</label>
-            <input type="text" id="direccionEscuela" placeholder="Ej: Aldea Río Dulce, Talanga, F.M." required>
-        </div>
-
-        <div class="form-group">
-            <label>Cuota Mensual Sociedad de Padres (Lps.)</label>
-            <input type="number" id="mensualidadEscuela" value="80" min="1" step="0.01" required>
-        </div>
-
-        <div class="security-note">
-            <i class="fas fa-shield-alt" style="font-size: 1.2rem; margin-top: 2px;"></i>
-            <div>
-                <strong>Privacidad 100% Garantizada:</strong> La base de datos en Excel (Google Sheets) se creará directamente dentro de <b>su propia cuenta de Gmail</b>. Nadie externo tendrá acceso a los registros ni al dinero de su escuela.
-            </div>
-        </div>
-
-        <button type="submit" id="btnActivar" class="btn-google">
-            <i class="fab fa-google"></i> CONECTAR MI GMAIL Y CREAR SISTEMA
-        </button>
-    </form>
-
-    <div id="estadoTexto">⏳ Creando base de datos en su Google Drive...</div>
-
-    <div id="resultadoBox">
-        <i class="fas fa-check-circle" style="font-size: 2.5rem; color: var(--success);"></i>
-        <h3 style="margin: 10px 0 5px 0; color: var(--secondary);">¡Sistema Creado con Éxito!</h3>
-        <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Guarde este enlace en sus favoritos o envíelo a su tesorero por WhatsApp:</p>
-        
-        <input type="text" id="urlFinal" class="link-generado" readonly onclick="this.select()">
-        
-        <div class="acciones-exito">
-            <a id="btnAbrirPanel" href="#" class="btn-abrir">🚀 Abrir Sistema</a>
-            <a id="btnCompartirWA" href="#" target="_blank" class="btn-wa"><i class="fab fa-whatsapp"></i> Enviar por WhatsApp</a>
-        </div>
-    </div>
-</div>
-
-<script>
-    // =========================================================================
-    // PEGA AQUÍ TUS CREDENCIALES DE GOOGLE CLOUD CONSOLE (GRATIS)
-    // =========================================================================
-    const CLIENT_ID = "1012982590596-8eg9d0an1pm8rvtdbki679vjl7hcn3ib.apps.googleusercontent.com";
-    const API_KEY = "AIzaSyAX0cL6MjYf9aUt-knK8DjCy2I0WYN8_cQ";
-    // =========================================================================
-
-    // Permiso 'drive.file': Solo permite acceder al archivo creado por esta misma app (máxima privacidad)
-    const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
-    let tokenClient;
-    let gapiInited = false;
-    let gisInited = false;
-
-    window.onload = function() {
-        gapi.load('client', async () => {
-            await gapi.client.init({
-                apiKey: API_KEY,
-                discoveryDocs: ['https://sheets.googleapis.com/$discovery/rest?version=v4'],
-            });
-            gapiInited = true;
-        });
-
-        tokenClient = google.accounts.oauth2.initTokenClient({
-            client_id: CLIENT_ID,
-            scope: SCOPES,
-            callback: '', // Se asigna al hacer clic
-        });
-        gisInited = true;
-    };
-
-    function iniciarActivacion() {
-        if (!gapiInited || !gisInited) {
-            return alert("Cargando servicios de Google, intente de nuevo en un segundo.");
-        }
-
-        const btn = document.getElementById("btnActivar");
-        btn.disabled = true;
-
-        tokenClient.callback = async (resp) => {
-            if (resp.error !== undefined) {
-                btn.disabled = false;
-                return alert("No se autorizó el acceso con Gmail.");
+          if (deberiaCobrarse) {
+            var valorPagadoMes = pagosFamilia[indiceMes];
+            if (valorPagadoMes < CONFIG_MENSUALIDAD) {
+              saldoIndividual += (CONFIG_MENSUALIDAD - valorPagadoMes);
+              mesesPendientesArr.push(mesesNombres[indiceMes]);
             }
-            await construirHojaEnDriveDelCliente();
-        };
-
-        // Abre la ventana emergente de Google para elegir la cuenta Gmail
-        tokenClient.requestAccessToken({ prompt: 'consent' });
-    }
-
-    async function construirHojaEnDriveDelCliente() {
-        const estado = document.getElementById("estadoTexto");
-        estado.style.display = "block";
-        estado.innerText = "⏳ Creando archivo en su Google Drive...";
-
-        const escuela = document.getElementById("nombreEscuela").value.trim();
-        const direccion = document.getElementById("direccionEscuela").value.trim();
-        const mensualidad = parseFloat(document.getElementById("mensualidadEscuela").value) || 80;
-
-        try {
-            // 1. Crear el libro de Google Sheets con todas sus pestañas en el Drive del director
-            const createResponse = await gapi.client.sheets.spreadsheets.create({
-                properties: {
-                    title: `Administración Escolar - ${escuela}`
-                },
-                sheets: [
-                    { properties: { title: "Configuracion", gridProperties: { rowCount: 10, columnCount: 4 } } },
-                    { properties: { title: "Matricula 2026" } },
-                    { properties: { title: "Matricula 2027" } },
-                    { properties: { title: "Matricula 2028" } },
-		    { properties: { title: "Matricula 2029" } },
-                    { properties: { title: "Listado Ordenado" } }
-                ]
-            });
-
-            const spreadsheetId = createResponse.result.spreadsheetId;
-            estado.innerText = "⏳ Configurando columnas de matrícula y pagos...";
-
-            // Encabezados exactos de las hojas de matrícula (Columnas A a T)
-            const encabezadosMatricula = [[
-                "Id Alumno", "Nombre Alumno", "Grado", "Sexo", "Fecha Nacimiento",
-                "Edad", "Id Encargado", "Nombre Encargado", "Telefono",
-                "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-                "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre",
-                "Parentesco"
-            ]];
-
-            // Datos de configuración del centro educativo
-            const datosConfig = [
-                ["PARAMETRO", "VALOR"],
-                ["ESCUELA", escuela],
-                ["DIRECCION", direccion],
-                ["MENSUALIDAD", mensualidad],
-                ["ANIO_DEFAULT", "2027"],
-                ["LOGO", ""]
-            ];
-
-            // 2. Escribir configuración, encabezados y fórmula SORT en Listado Ordenado
-            await gapi.client.sheets.spreadsheets.values.batchUpdate({
-                spreadsheetId: spreadsheetId,
-                resource: {
-                    valueInputOption: "USER_ENTERED",
-                    data: [
-                        { range: "Configuracion!A1:B6", values: datosConfig },
-                        { range: "Matricula 2026!A1:T1", values: encabezadosMatricula },
-                        { range: "Matricula 2027!A1:T1", values: encabezadosMatricula },
-                        { range: "Matricula 2028!A1:T1", values: encabezadosMatricula },
-                        { range: "Matricula 2029!A1:T1", values: encabezadosMatricula },
-                        { range: "Listado Ordenado!A1:T1", values: encabezadosMatricula },
-                        { 
-                            range: "Listado Ordenado!A2", 
-                            values: [["=SORT('Matricula 2026'!A2:T; 3; TRUE; 4; TRUE; 2; TRUE)"]] 
-                        }
-                    ]
-                }
-            });
-
-            // 3. Generar el enlace único apuntando a panel.html con el ID de la hoja recién creada
-            const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/'));
-            const enlacePanel = `${baseUrl}/panel.html?id=${spreadsheetId}`;
-
-            estado.style.display = "none";
-            document.getElementById("formActivacion").style.display = "none";
-            document.getElementById("resultadoBox").style.display = "block";
-            document.getElementById("urlFinal").value = enlacePanel;
-            document.getElementById("btnAbrirPanel").href = enlacePanel;
-
-            const msgWA = `Hola, aquí está el enlace directo al Sistema de Administración Escolar de *${escuela}*. Guárdelo en sus favoritos:\n\n${enlacePanel}`;
-            document.getElementById("btnCompartirWA").href = `https://wa.me/?text=${encodeURIComponent(msgWA)}`;
-
-        } catch (err) {
-            console.error(err);
-            estado.style.display = "none";
-            document.getElementById("btnActivar").disabled = false;
-            alert("Ocurrió un error al crear la hoja. Verifique su conexión e intente nuevamente.");
+          }
         }
+        
+        resultados.push({
+          id: range[i][0], 
+          nombre: range[i][1], 
+          grado: range[i][2],
+          sexo: range[i][3] || "M", 
+          nacimiento: range[i][4] ? Utilities.formatDate(new Date(range[i][4]), ss.getSpreadsheetTimeZone(), "dd/MM/yyyy") : "",
+          edad: range[i][5] || "",
+          idEncargado: range[i][6] || "",
+          encargado: range[i][7], 
+          telefono: range[i][8],
+          parentesco: range[i][19] || "",
+          saldo: saldoIndividual, 
+          meses: mesesPendientesArr.length > 0 ? mesesPendientesArr.join(", ") : "Al día"
+        });
+      }
     }
-</script>
+    return ContentService.createTextOutput(JSON.stringify(resultados)).setMimeType(ContentService.MimeType.JSON);
+  }
+}
 
-</body>
-</html>
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var d = e.parameter;
+    var sheet = obtenerHojaPorAnio(ss, d.anio);
+    
+    if (!sheet) return ContentService.createTextOutput("Error: Hoja de datos no encontrada (" + CONFIG_PREFIJO_HOJA + (d.anio || CONFIG_ANIO_DEFAULT) + ")");
+
+    if (d.monto && d.encargado) {
+      var rows = sheet.getDataRange().getValues();
+      var montoRestantePorRegistrar = parseFloat(d.monto);
+      var encargadoBuscado = d.encargado.toString().trim().toLowerCase();
+      
+      if (isNaN(montoRestantePorRegistrar) || montoRestantePorRegistrar <= 0) {
+        return ContentService.createTextOutput("Monto inválido");
+      }
+
+      var filaDestinoIndex = -1;
+      var pagosConsolidados = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+      for (var i = 1; i < rows.length; i++) {
+        if ((rows[i][7] || "").toString().trim().toLowerCase() === encargadoBuscado) {
+          if (filaDestinoIndex === -1) filaDestinoIndex = i;
+          for (var m = 0; m < 10; m++) {
+            pagosConsolidados[m] += (Number(rows[i][m + 9]) || 0);
+          }
+        }
+      }
+
+      if (filaDestinoIndex === -1) {
+        return ContentService.createTextOutput("Error: Encargado no encontrado");
+      }
+
+      for (var m = 0; m < 10; m++) {
+        if (pagosConsolidados[m] < CONFIG_MENSUALIDAD) {
+          var espacioDisponible = CONFIG_MENSUALIDAD - pagosConsolidados[m];
+          if (montoRestantePorRegistrar >= espacioDisponible) {
+            pagosConsolidados[m] = CONFIG_MENSUALIDAD;
+            montoRestantePorRegistrar -= espacioDisponible;
+          } else {
+            pagosConsolidados[m] += montoRestantePorRegistrar;
+            montoRestantePorRegistrar = 0;
+          }
+        }
+        if (montoRestantePorRegistrar <= 0) break;
+      }
+
+      var filaParaGuardar = pagosConsolidados.map(function(valor) {
+        return valor > 0 ? valor : "";
+      });
+
+      for (var i = 1; i < rows.length; i++) {
+        if ((rows[i][7] || "").toString().trim().toLowerCase() === encargadoBuscado) {
+          if (i === filaDestinoIndex) {
+            sheet.getRange(i + 1, 10, 1, 10).setValues([filaParaGuardar]);
+          } else {
+            sheet.getRange(i + 1, 10, 1, 10).setValues([["", "", "", "", "", "", "", "", "", ""]]);
+          }
+        }
+      }
+
+      return ContentService.createTextOutput("OK");
+    } 
+    
+    else if (d["Nombre Alumno"] || d.nombre_alumno) {
+      var idAlumnoVal = (d["Id Alumno"] || d.id_alumno || "").toString().trim();
+      var idEncargadoVal = (d["Id Encargado"] || d.id_encargado || "").toString().trim();
+
+      sheet.appendRow([
+        idAlumnoVal ? "'" + idAlumnoVal : "", 
+        d["Nombre Alumno"] || d.nombre_alumno, 
+        d["Grado"] || d.grado, 
+        d["Sexo"] || d.sexo, 
+        d["Fecha Nacimiento"] || d.fecha_nacimiento, 
+        d["Edad"] || d.edad, 
+        idEncargadoVal ? "'" + idEncargadoVal : "", 
+        d["Nombre Encargado"] || d.nombre_encargado, 
+        d["Telefono"] || d.telefono, 
+        "", "", "", "", "", "", "", "", "", "",
+        d["Parentesco"] || d.parentesco || ""
+      ]);
+      return ContentService.createTextOutput("OK");
+    }
+    
+    return ContentService.createTextOutput("Error: Petición no reconocida");
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Funciones puente para llamadas directas desde google.script.run (evita bloqueos CORS en móviles)
+function apiGetWrapper(params) {
+  return JSON.parse(procesarApiGet(params).getContent());
+}
+
+function apiPostWrapper(params) {
+  return doPost({ parameter: params }).getContent();
+}
