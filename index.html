@@ -64,7 +64,7 @@
             color: #475569;
             margin-bottom: 6px;
         }
-        input[type="text"], input[type="number"] {
+        input[type="text"], input[type="number"], select {
             width: 100%;
             padding: 13px 15px;
             border: 1.5px solid #cbd5e1;
@@ -72,8 +72,9 @@
             font-size: 0.95rem;
             font-family: inherit;
             transition: 0.2s;
+            background: white;
         }
-        input[type="text"]:focus, input[type="number"]:focus {
+        input[type="text"]:focus, input[type="number"]:focus, select:focus {
             outline: none;
             border-color: var(--primary);
             background: #f8fafc;
@@ -98,7 +99,8 @@
             cursor: pointer;
             margin-bottom: 0;
         }
-        .nivel-opcion input[type="checkbox"] {
+        .nivel-opcion input[type="checkbox"],
+        .nivel-opcion input[type="radio"] {
             width: 18px;
             height: 18px;
             cursor: pointer;
@@ -230,6 +232,18 @@
             </div>
         </div>
 
+        <div class="form-group">
+            <label>Modalidad de Pago de Mensualidades</label>
+            <div class="niveles-grid">
+                <label class="nivel-opcion">
+                    <input type="radio" name="modalidadPago" value="encargado" checked> Por Encargado (Familia)
+                </label>
+                <label class="nivel-opcion">
+                    <input type="radio" name="modalidadPago" value="alumno"> Por Alumno (Individual)
+                </label>
+            </div>
+        </div>
+
         <div class="security-note">
             <i class="fas fa-shield-alt" style="font-size: 1.2rem; margin-top: 2px;"></i>
             <div>
@@ -318,6 +332,8 @@
         const mensualidad = parseFloat(document.getElementById("mensualidadEscuela").value) || 80;
         const nivelesSeleccionados = Array.from(document.querySelectorAll('input[name="niveles"]:checked'))
             .map(cb => cb.value);
+        const modalidadEl = document.querySelector('input[name="modalidadPago"]:checked');
+        const modalidadPago = modalidadEl ? modalidadEl.value : "encargado";
 
         try {
             const createResponse = await gapi.client.sheets.spreadsheets.create({
@@ -325,7 +341,7 @@
                     title: `Administración Escolar - ${escuela}`
                 },
                 sheets: [
-                    { properties: { title: "Configuracion", gridProperties: { rowCount: 10, columnCount: 4 } } },
+                    { properties: { title: "Configuracion", gridProperties: { rowCount: 12, columnCount: 4 } } },
                     { properties: { title: "Matricula 2026" } },
                     { properties: { title: "Matricula 2027" } },
                     { properties: { title: "Matricula 2028" } },
@@ -352,7 +368,8 @@
                 ["MENSUALIDAD", mensualidad],
                 ["ANIO_DEFAULT", "2027"],
                 ["LOGO", ""],
-                ["NIVELES", nivelesSeleccionados.join(",")]
+                ["NIVELES", nivelesSeleccionados.join(",")],
+                ["MODALIDAD_PAGO", modalidadPago]
             ];
 
             await gapi.client.sheets.spreadsheets.values.batchUpdate({
@@ -360,7 +377,7 @@
                 resource: {
                     valueInputOption: "USER_ENTERED",
                     data: [
-                        { range: "Configuracion!A1:B7", values: datosConfig },
+                        { range: "Configuracion!A1:B8", values: datosConfig },
                         { range: "Matricula 2026!A1:T1", values: encabezadosMatricula },
                         { range: "Matricula 2027!A1:T1", values: encabezadosMatricula },
                         { range: "Matricula 2028!A1:T1", values: encabezadosMatricula },
