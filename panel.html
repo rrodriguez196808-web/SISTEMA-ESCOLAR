@@ -309,6 +309,8 @@
 
         <div id="contenedor-nivel" style="text-align: center; margin-bottom: 8px;">
             <span class="badge-niveles" id="etiqueta-niveles"></span>
+            <br>
+            <span class="badge-niveles" id="etiqueta-modalidad" style="border-color: #10b981; color: #a7f3d0; background: rgba(16, 185, 129, 0.15);"></span>
         </div>
 
         <div class="selector-anio-box" id="box-selector-nivel" style="display: none; margin-top: 0;">
@@ -433,7 +435,7 @@
             <div class="caja">
                 <h2 id="titulo-pagos">Control de Pagos 2027</h2>
                 
-                <label>Seleccione al Encargado:</label>
+                <label id="labelSelectorPagos">Seleccione al Encargado:</label>
                 <select id="listaEncargados" onchange="cargarEstadoPagos()">
                     <option value="">-- Seleccionar --</option>
                 </select>
@@ -515,6 +517,7 @@
         let CONFIG_ESCUELA = "Centro Educativo";
         let CONFIG_DIRECCION = "";
         let CONFIG_NIVELES = ["Básica"];
+        let MODALIDAD_PAGO = "encargado"; // "encargado" o "alumno"
         let mensualidadConfig = 80;
         let tokenClient;
         let gapiInited = false;
@@ -572,6 +575,12 @@
                 : ["Básica"];
 
             document.getElementById("etiqueta-niveles").innerText = "Nivel: " + niveles.join(" • ");
+            document.getElementById("etiqueta-modalidad").innerText = MODALIDAD_PAGO === "alumno"
+                ? "Cobro: Por Alumno"
+                : "Cobro: Por Familia";
+            document.getElementById("labelSelectorPagos").innerText = MODALIDAD_PAGO === "alumno"
+                ? "Seleccione al Alumno:"
+                : "Seleccione al Encargado:";
 
             const box = document.getElementById("box-selector-nivel");
             const selectNivel = document.getElementById("nivelActivo");
@@ -619,7 +628,7 @@
             try {
                 const res = await gapi.client.sheets.spreadsheets.values.get({
                     spreadsheetId: SPREADSHEET_ID,
-                    range: "Configuracion!A2:B7"
+                    range: "Configuracion!A2:B8"
                 });
                 const filas = res.result.values || [];
                 filas.forEach(fila => {
@@ -640,6 +649,9 @@
                     if (clave === "NIVELES" && valor) {
                         const lista = valor.split(",").map(n => n.trim()).filter(Boolean);
                         if (lista.length > 0) CONFIG_NIVELES = lista;
+                    }
+                    if (clave === "MODALIDAD_PAGO" && valor) {
+                        MODALIDAD_PAGO = valor.toLowerCase().trim() === "alumno" ? "alumno" : "encargado";
                     }
                 });
                 document.getElementById("sidebar-titulo-dinamico").innerHTML = `ADMINISTRACIÓN<br>${CONFIG_ESCUELA}`;
@@ -718,9 +730,10 @@
             const seleccionPrevia = select.value;
             const rows = await obtenerFilasHoja(getNombreHoja());
 
+            const colIndex = MODALIDAD_PAGO === "alumno" ? 1 : 7;
             const nombresSet = new Set();
             for (let i = 1; i < rows.length; i++) {
-                if (rows[i][7]) nombresSet.add(rows[i][7].toString().trim());
+                if (rows[i][colIndex]) nombresSet.add(rows[i][colIndex].toString().trim());
             }
 
             const nombres = Array.from(nombresSet).sort();
@@ -989,21 +1002,26 @@
         /* =========================================================
            MÓDULO 2: PAGOS
            ========================================================= */
-        async function obtenerDatosFamilia(nombreEncargado) {
+        async function obtenerDatosFamilia(nombreSeleccionado) {
             const rows = await obtenerFilasHoja(getNombreHoja());
-            const buscado = nombreEncargado.trim().toLowerCase();
+            const buscado = nombreSeleccionado.trim().toLowerCase();
             const alumnos = [];
+            let encargado = "";
             const pagos = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
+            const colIndex = MODALIDAD_PAGO === "alumno" ? 1 : 7;
+
             for (let i = 1; i < rows.length; i++) {
-                if ((rows[i][7] || "").toString().trim().toLowerCase() === buscado) {
+                if ((rows[i][colIndex] || "").toString().trim().toLowerCase() === buscado) {
                     alumnos.push(rows[i][1] || "");
+                    if (!encargado && rows[i][7]) encargado = rows[i][7];
                     for (let m = 0; m < 10; m++) {
                         pagos[m] += (parseFloat(rows[i][m + 9]) || 0);
                     }
+                    if (MODALIDAD_PAGO === "alumno") break;
                 }
             }
-            return { alumnos, pagos };
+            return { alumnos, encargado, pagos };
         }
 
         async function cargarEstadoPagos() {
@@ -1031,13 +1049,15 @@
         async function procesarPago() {
             const nombre = document.getElementById("listaEncargados").value;
             let montoRestante = parseFloat(document.getElementById("monto").value);
+            const etiquetaTitular = MODALIDAD_PAGO === "alumno" ? "Alumno" : "Encargado";
+
             if (!nombre || isNaN(montoRestante) || montoRestante <= 0) {
-                return alert("Seleccione un encargado e ingrese un monto válido");
+                return alert(`Seleccione un ${etiquetaTitular.toLowerCase()} e ingrese un monto válido`);
             }
 
             const confirmar = confirm(
                 `¿Está seguro de registrar este pago?\n\n` +
-                `Encargado: ${nombre}\n` +
+                `${etiquetaTitular}: ${nombre}\n` +
                 `Monto: L. ${montoRestante.toFixed(2)}\n` +
                 `Año lectivo: ${getAnio()}`
             );
@@ -1046,23 +1066,28 @@
             const hoja = getNombreHoja();
             const rows = await obtenerFilasHoja(hoja);
             const buscado = nombre.trim().toLowerCase();
+            const colIndex = MODALIDAD_PAGO === "alumno" ? 1 : 7;
 
             let filaDestinoIndex = -1;
             const pagosConsolidados = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
             const filasHermanos = [];
 
             for (let i = 1; i < rows.length; i++) {
-                if ((rows[i][7] || "").toString().trim().toLowerCase() === buscado) {
-                    if (filaDestinoIndex === -1) filaDestinoIndex = i;
-                    else filasHermanos.push(i);
+                if ((rows[i][colIndex] || "").toString().trim().toLowerCase() === buscado) {
+                    if (filaDestinoIndex === -1) {
+                        filaDestinoIndex = i;
+                    } else if (MODALIDAD_PAGO === "encargado") {
+                        filasHermanos.push(i);
+                    }
 
                     for (let m = 0; m < 10; m++) {
                         pagosConsolidados[m] += (parseFloat(rows[i][m + 9]) || 0);
                     }
+                    if (MODALIDAD_PAGO === "alumno") break;
                 }
             }
 
-            if (filaDestinoIndex === -1) return alert("Encargado no encontrado.");
+            if (filaDestinoIndex === -1) return alert(`${etiquetaTitular} no encontrado.`);
 
             for (let m = 0; m < 10; m++) {
                 if (pagosConsolidados[m] < mensualidadConfig) {
@@ -1084,12 +1109,14 @@
                 values: [filaGuardar]
             }];
 
-            filasHermanos.forEach(idx => {
-                updates.push({
-                    range: `${hoja}!J${idx + 1}:S${idx + 1}`,
-                    values: [["", "", "", "", "", "", "", "", "", ""]]
+            if (MODALIDAD_PAGO === "encargado") {
+                filasHermanos.forEach(idx => {
+                    updates.push({
+                        range: `${hoja}!J${idx + 1}:S${idx + 1}`,
+                        values: [["", "", "", "", "", "", "", "", "", ""]]
+                    });
                 });
-            });
+            }
 
             await gapi.client.sheets.spreadsheets.values.batchUpdate({
                 spreadsheetId: SPREADSHEET_ID,
@@ -1101,18 +1128,18 @@
         }
 
         async function generarRecibo() {
-            const nombreEncargado = document.getElementById("listaEncargados").value;
+            const nombreSeleccionado = document.getElementById("listaEncargados").value;
             const montoIngresado = parseFloat(document.getElementById("monto").value);
             const anio = getAnio();
             const nivel = getNivel();
-            if (!nombreEncargado || isNaN(montoIngresado) || montoIngresado <= 0) {
-                return alert("Seleccione un encargado e ingrese el monto ingresado para el recibo.");
+            if (!nombreSeleccionado || isNaN(montoIngresado) || montoIngresado <= 0) {
+                return alert("Seleccione un registro e ingrese el monto para el recibo.");
             }
 
             const ventana = window.open('', '_blank');
             ventana.document.write('<p style="font-family:sans-serif;padding:20px;">⏳ Generando Recibo...</p>');
 
-            const data = await obtenerDatosFamilia(nombreEncargado);
+            const data = await obtenerDatosFamilia(nombreSeleccionado);
             const fecha = new Date().toLocaleDateString('es-HN');
 
             let mesesPagadosCompletos = [];
@@ -1132,6 +1159,9 @@
             const saldoPendiente = Math.max(0, cobroAnualTotal - sumaTotalPagada);
             const textoMeses = mesesPagadosCompletos.length > 0 ? mesesPagadosCompletos.join(", ") : "Ninguno";
             const textoAbonos = abonosRealizados.length > 0 ? abonosRealizados.join(", ") : "Sin abonos pendientes";
+            const recibimosDe = MODALIDAD_PAGO === "alumno"
+                ? `${nombreSeleccionado} (Enc.: ${data.encargado || "N/A"})`
+                : nombreSeleccionado;
 
             const diseñoRecibo = `
                 <div class="recibo-box">
@@ -1149,7 +1179,7 @@
 
                     <div class="grid-datos">
                         <div class="fila"><span class="label">FECHA:</span> <span class="valor">${fecha}</span></div>
-                        <div class="fila"><span class="label">RECIBIMOS DE:</span> <span class="valor capital">${nombreEncargado}</span></div>
+                        <div class="fila"><span class="label">RECIBIMOS DE:</span> <span class="valor capital">${recibimosDe}</span></div>
                         <div class="fila"><span class="label">CANTIDAD EN LETRAS:</span> <span class="valor">Lempiras ${montoIngresado.toFixed(2)}</span></div>
                         <div class="fila"><span class="label">ALUMNO(S):</span> <span class="valor capital">${data.alumnos.join(", ")}</span></div>
                         <div class="fila"><span class="label">MESES PAGADOS:</span> <span class="valor badge-text">${textoMeses}</span></div>
@@ -1209,25 +1239,25 @@
         }
 
         async function generarSolvencia() {
-            const nombreEncargado = document.getElementById("listaEncargados").value;
+            const nombreSeleccionado = document.getElementById("listaEncargados").value;
             const anio = getAnio();
             const nivel = getNivel();
-            if (!nombreEncargado) {
-                return alert("Seleccione un encargado para generar la solvencia.");
+            if (!nombreSeleccionado) {
+                return alert("Seleccione un registro para generar la solvencia.");
             }
 
-            const data = await obtenerDatosFamilia(nombreEncargado);
+            const data = await obtenerDatosFamilia(nombreSeleccionado);
             const sumaTotalPagada = data.pagos.reduce((acc, v) => acc + v, 0);
             const cobroAnualTotal = 10 * mensualidadConfig;
             const saldoPendiente = Math.max(0, cobroAnualTotal - sumaTotalPagada);
 
             if (saldoPendiente > 0) {
-                return alert(`NO SE PUEDE GENERAR LA SOLVENCIA. EL ENCARGADO TIENE UN SALDO PENDIENTE DE L. ${saldoPendiente.toFixed(2)}.`);
+                return alert(`NO SE PUEDE GENERAR LA SOLVENCIA. TIENE UN SALDO PENDIENTE DE L. ${saldoPendiente.toFixed(2)}.`);
             }
 
-            const alumnosTexto = data.alumnos.length > 0
-                ? `<div class="sub-alumno">(Encargado(a) de: ${data.alumnos.join(", ")})</div>`
-                : "";
+            const subTexto = MODALIDAD_PAGO === "alumno"
+                ? (data.encargado ? `<div class="sub-alumno">(Encargado(a): ${data.encargado})</div>` : "")
+                : (data.alumnos.length > 0 ? `<div class="sub-alumno">(Encargado(a) de: ${data.alumnos.join(", ")})</div>` : "");
             const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: '2-digit' };
             const fechaHoy = new Date().toLocaleDateString('es-HN', opcionesFecha);
 
@@ -1235,7 +1265,7 @@
             ventana.document.write(`
                 <html>
                 <head>
-                    <title>Constancia de Solvencia ${anio} - ${nombreEncargado}</title>
+                    <title>Constancia de Solvencia ${anio} - ${nombreSeleccionado}</title>
                     <style>
                         @page { size: letter; margin: 2cm; }
                         body { font-family: 'Arial', Times, serif; color: #000; margin: 0; padding: 40px 50px; background: #fff; line-height: 1.8; }
@@ -1264,8 +1294,8 @@
                     </div>
 
                     <div class="bloque-nombre">
-                        <div class="nombre-destacado">${nombreEncargado}</div>
-                        ${alumnosTexto}
+                        <div class="nombre-destacado">${nombreSeleccionado}</div>
+                        ${subTexto}
                     </div>
 
                     <div class="cuerpo">
@@ -1302,12 +1332,14 @@
             const mesActualIndex = hoy.getMonth() - 1;
 
             const pagosPorEncargado = {};
-            for (let i = 1; i < rows.length; i++) {
-                const encKey = (rows[i][7] || "").toString().trim().toLowerCase();
-                if (!encKey) continue;
-                if (!pagosPorEncargado[encKey]) pagosPorEncargado[encKey] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-                for (let c = 9; c <= 18; c++) {
-                    pagosPorEncargado[encKey][c - 9] += (parseFloat(rows[i][c]) || 0);
+            if (MODALIDAD_PAGO === "encargado") {
+                for (let i = 1; i < rows.length; i++) {
+                    const encKey = (rows[i][7] || "").toString().trim().toLowerCase();
+                    if (!encKey) continue;
+                    if (!pagosPorEncargado[encKey]) pagosPorEncargado[encKey] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                    for (let c = 9; c <= 18; c++) {
+                        pagosPorEncargado[encKey][c - 9] += (parseFloat(rows[i][c]) || 0);
+                    }
                 }
             }
 
@@ -1316,8 +1348,17 @@
 
             for (let i = 1; i < rows.length; i++) {
                 if ((rows[i][2] || "").toString().trim().toLowerCase() === gradoBuscado) {
-                    const encKey = (rows[i][7] || "").toString().trim().toLowerCase();
-                    const pagosFamilia = pagosPorEncargado[encKey] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                    let pagosRef;
+                    if (MODALIDAD_PAGO === "alumno") {
+                        pagosRef = [];
+                        for (let c = 9; c <= 18; c++) {
+                            pagosRef.push(parseFloat(rows[i][c]) || 0);
+                        }
+                    } else {
+                        const encKey = (rows[i][7] || "").toString().trim().toLowerCase();
+                        pagosRef = pagosPorEncargado[encKey] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                    }
+
                     let saldoIndividual = 0;
                     const mesesPendientesArr = [];
 
@@ -1329,8 +1370,8 @@
                             deberiaCobrarse = (idx < mesActualIndex) || (idx === mesActualIndex && diaActual > 5);
                         }
 
-                        if (deberiaCobrarse && pagosFamilia[idx] < mensualidadConfig) {
-                            saldoIndividual += (mensualidadConfig - pagosFamilia[idx]);
+                        if (deberiaCobrarse && pagosRef[idx] < mensualidadConfig) {
+                            saldoIndividual += (mensualidadConfig - pagosRef[idx]);
                             mesesPendientesArr.push(mesesCapital[idx]);
                         }
                     }
