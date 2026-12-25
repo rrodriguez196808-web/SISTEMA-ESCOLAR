@@ -32,7 +32,6 @@
             min-height: 100vh;
         }
 
-        /* --- PANTALLA DE CONEXIÓN GMAIL --- */
         #overlayConexion {
             position: fixed;
             inset: 0;
@@ -73,7 +72,6 @@
         }
         .btn-conectar-sesion:hover { background: #2980b9; }
 
-        /* --- BARRA LATERAL UNIFICADA --- */
         .sidebar { 
             width: 250px; 
             height: 100vh; 
@@ -102,9 +100,22 @@
             color: var(--primary);
         }
 
+        .badge-niveles {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 4px 10px;
+            background: rgba(52, 152, 219, 0.2);
+            border: 1px solid var(--primary);
+            color: #93c5fd;
+            border-radius: 20px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+        }
+
         .selector-anio-box {
             width: 85%;
-            margin: 10px auto 20px auto;
+            margin: 10px auto 14px auto;
             background: #262626;
             padding: 10px;
             border-radius: 10px;
@@ -168,9 +179,7 @@
         .vista-modulo { display: none; width: 100%; }
         .vista-modulo.activa { display: block; }
 
-        /* =========================================================
-           MÓDULO 1: MATRÍCULA
-           ========================================================= */
+        /* MÓDULO 1: MATRÍCULA */
         #vista-matricula .caja { 
             background: white; padding: 40px; border-radius: 24px; 
             box-shadow: 0 20px 50px rgba(0,0,0,0.05); max-width: 800px; width: 100%;
@@ -207,9 +216,7 @@
             padding-bottom: 10px; font-weight: 600; display: flex; align-items: center; gap: 10px;
         }
 
-        /* =========================================================
-           MÓDULO 2: PAGOS
-           ========================================================= */
+        /* MÓDULO 2: PAGOS */
         #vista-pagos.activa { display: flex; justify-content: center; }
         #vista-pagos .caja { background: white; padding: 40px; border-radius: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); width: 100%; max-width: 1000px; }
         #vista-pagos h2 { text-align: center; margin-bottom: 25px; color: #000; margin-top: 0; }
@@ -231,9 +238,7 @@
         #vista-pagos .btn-imprimir { background: #34495e; }
         #vista-pagos .btn-solvencia { background: #2980b9; }
 
-        /* =========================================================
-           MÓDULO 3: REPORTE POR GRADOS
-           ========================================================= */
+        /* MÓDULO 3: REPORTE POR GRADOS */
         #vista-grados .caja { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
         #vista-grados h2 { margin-top: 0; color: var(--secondary); }
         #vista-grados .tabla-scroll { width: 100%; overflow-x: auto; margin-top: 20px; }
@@ -247,7 +252,6 @@
         #vista-grados .btn-whatsapp:hover { background: #128C7E; }
         #vista-grados .enviado { background: #bdc3c7 !important; pointer-events: none; }
 
-        /* --- AJUSTES PARA MÓVILES / IPHONE --- */
         @media (max-width: 768px) {
             body { flex-direction: column; }
             .sidebar { width: 100%; height: auto; position: relative; padding-bottom: 10px; }
@@ -284,7 +288,6 @@
 </head>
 <body>
 
-    <!-- PANTALLA DE CONEXIÓN CON EL DRIVE DEL DIRECTOR -->
     <div id="overlayConexion">
         <div class="modal-auth">
             <div class="logo-placeholder"><i class="fas fa-lock"></i></div>
@@ -296,7 +299,6 @@
         </div>
     </div>
 
-    <!-- ==================== BARRA LATERAL UNIFICADA ==================== -->
     <div class="sidebar">
         <div style="padding: 20px 20px 10px 20px; text-align: center;">
             <div id="contenedorLogoSidebar">
@@ -305,7 +307,16 @@
             <h3 id="sidebar-titulo-dinamico" style="margin-top: 10px; font-size: 1.05rem;">ADMINISTRACIÓN ESCOLAR</h3>
         </div>
 
-        <!-- SELECTOR DE AÑO LECTIVO -->
+        <div id="contenedor-nivel" style="text-align: center; margin-bottom: 8px;">
+            <span class="badge-niveles" id="etiqueta-niveles"></span>
+        </div>
+
+        <div class="selector-anio-box" id="box-selector-nivel" style="display: none; margin-top: 0;">
+            <label for="nivelActivo">🎓 Nivel Educativo</label>
+            <select id="nivelActivo" onchange="cambiarNivel()" style="font-size: 1rem; padding: 8px 10px;">
+            </select>
+        </div>
+
         <div class="selector-anio-box">
             <label for="anioActivo">📅 Año Lectivo</label>
             <select id="anioActivo" onchange="cambiarAnio()">
@@ -322,17 +333,16 @@
         </div>
         
         <div id="footer-anio" style="margin-top: auto; padding: 20px; font-size: 0.7rem; color: #888; text-align: center;">
-            © 2026 Administración Escolar
+            © 2027 Administración Escolar
         </div>
     </div>
 
-    <!-- ==================== ÁREA DE CONTENIDO UNIFICADO ==================== -->
     <div class="contenido">
 
         <!-- 1. MÓDULO DE MATRÍCULA -->
         <div id="vista-matricula" class="vista-modulo activa">
             <div class="caja">
-                <h2 id="titulo-matricula">Nueva Matrícula 2026</h2>
+                <h2 id="titulo-matricula">Nueva Matrícula 2027</h2>
                 <form id="formMatricula" onsubmit="event.preventDefault();">
                     <div class="grid-form">
                         <div class="col-span-2">
@@ -352,8 +362,6 @@
                             <label>Grado a Matricular</label>
                             <select name="Grado" required>
                                 <option value="">Seleccione...</option>
-                                <option>Primero</option><option>Segundo</option><option>Tercero</option>
-                                <option>Cuarto</option><option>Quinto</option><option>Sexto</option>
                             </select>
                         </div>
                         <div>
@@ -400,7 +408,7 @@
 
                         <div class="col-span-2" style="display: flex; gap: 12px;">
                             <button type="button" id="btnEnviar" class="btn-registrar" onclick="registrarMatricula()">
-                                REGISTRAR MATRÍCULA 2026
+                                REGISTRAR MATRÍCULA 2027
                             </button>
                             <button type="button" id="btnLimpiar" class="btn-limpiar" onclick="limpiarFormularioMatricula()">
                                 LIMPIAR
@@ -410,12 +418,6 @@
                         <div class="col-span-2 fila-imprimir-hoja" style="display: flex; gap: 12px; margin-top: 6px; padding-top: 18px; border-top: 2px solid #f1f5f9; align-items: center;">
                             <select id="gradoHojaMatricula" style="flex: 1;">
                                 <option value="">Seleccione grado para imprimir hoja...</option>
-                                <option>Primero</option>
-                                <option>Segundo</option>
-                                <option>Tercero</option>
-                                <option>Cuarto</option>
-                                <option>Quinto</option>
-                                <option>Sexto</option>
                             </select>
                             <button type="button" id="btnImprimirHoja" class="btn-imprimir-hoja" onclick="imprimirHojaMatricula()">
                                 🖨️ IMPRIMIR HOJA DE MATRÍCULA
@@ -429,7 +431,7 @@
         <!-- 2. MÓDULO DE PAGO DE MENSUALIDADES -->
         <div id="vista-pagos" class="vista-modulo">
             <div class="caja">
-                <h2 id="titulo-pagos">Control de Pagos 2026</h2>
+                <h2 id="titulo-pagos">Control de Pagos 2027</h2>
                 
                 <label>Seleccione al Encargado:</label>
                 <select id="listaEncargados" onchange="cargarEstadoPagos()">
@@ -456,14 +458,12 @@
         <!-- 3. MÓDULO DE REPORTE POR GRADOS -->
         <div id="vista-grados" class="vista-modulo">
             <div class="caja">
-                <h2 id="titulo-grados">Reporte de Alumnos por Grado (2026)</h2>
+                <h2 id="titulo-grados">Reporte de Alumnos por Grado (2027)</h2>
                 <label style="display:block; margin-bottom:5px; font-weight:bold;">Seleccione Grado:</label>
                 
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: start;">
                     <select id="filtroGrado" onchange="consultarPorGrado()">
                         <option value="">-- Seleccionar --</option>
-                        <option>Primero</option><option>Segundo</option><option>Tercero</option>
-                        <option>Cuarto</option><option>Quinto</option><option>Sexto</option>
                     </select>
                     
                     <button onclick="imprimirReporteCompleto()" style="background: #27ae60; color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px;">
@@ -493,18 +493,19 @@
     </div>
 
     <script>
-        // =========================================================================
-        // PEGA AQUÍ LAS MISMAS CREDENCIALES DE GOOGLE CLOUD QUE EN activar.html
-        // =========================================================================
         const CLIENT_ID = "1012982590596-8eg9d0an1pm8rvtdbki679vjl7hcn3ib.apps.googleusercontent.com";
         const API_KEY = "AIzaSyAX0cL6MjYf9aUt-knK8DjCy2I0WYN8_cQ";
-        // =========================================================================
 
         const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
         const mesesNombres = ["FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE"];
         const mesesCapital = ["Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre"];
 
-        // Obtener el ID de la hoja del cliente desde la URL (?id=...) o desde localStorage
+        const GRADOS_POR_NIVEL = {
+            "Pre-Básica": ["Pre-Kínder", "Kínder", "Preparatoria"],
+            "Básica": ["Primero", "Segundo", "Tercero", "Cuarto", "Quinto", "Sexto", "Séptimo", "Octavo", "Noveno"],
+            "Media": ["Décimo", "Undécimo", "Duodécimo"]
+        };
+
         const urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get("id")) {
             localStorage.setItem("spreadsheetIdEscuela", urlParams.get("id"));
@@ -513,6 +514,7 @@
 
         let CONFIG_ESCUELA = "Centro Educativo";
         let CONFIG_DIRECCION = "";
+        let CONFIG_NIVELES = ["Básica"];
         let mensualidadConfig = 80;
         let tokenClient;
         let gapiInited = false;
@@ -520,7 +522,7 @@
 
         window.onload = function() {
             if (!SPREADSHEET_ID) {
-                document.getElementById("textoAuthEstado").innerHTML = "⚠️ No se encontró una hoja vinculada. Por favor registre su escuela primero en <b>activar.html</b>.";
+                document.getElementById("textoAuthEstado").innerHTML = "⚠️ No se encontró una hoja vinculada. Por favor registre su escuela primero en <b>index.html</b>.";
                 document.getElementById("btnConectarDrive").style.display = "none";
                 return;
             }
@@ -553,15 +555,71 @@
             if (!gapiInited || !gisInited) {
                 return alert("Cargando servicios de Google, intente de nuevo en un segundo.");
             }
-            // Solicita el token de sesión del director (sin volver a pedir consentimiento si ya lo dio)
             tokenClient.requestAccessToken({ prompt: '' });
+        }
+
+        function getNivel() {
+            const selectNivel = document.getElementById("nivelActivo");
+            if (selectNivel && selectNivel.value) {
+                return selectNivel.value;
+            }
+            return (CONFIG_NIVELES && CONFIG_NIVELES.length > 0) ? CONFIG_NIVELES[0] : "Básica";
+        }
+
+        function inicializarNiveles() {
+            const niveles = Array.isArray(CONFIG_NIVELES) && CONFIG_NIVELES.length > 0
+                ? CONFIG_NIVELES
+                : ["Básica"];
+
+            document.getElementById("etiqueta-niveles").innerText = "Nivel: " + niveles.join(" • ");
+
+            const box = document.getElementById("box-selector-nivel");
+            const selectNivel = document.getElementById("nivelActivo");
+            selectNivel.innerHTML = "";
+
+            niveles.forEach(n => {
+                const opt = document.createElement("option");
+                opt.value = n;
+                opt.innerText = n;
+                selectNivel.appendChild(opt);
+            });
+
+            box.style.display = niveles.length > 1 ? "block" : "none";
+            actualizarOpcionesGrados();
+        }
+
+        function cambiarNivel() {
+            actualizarOpcionesGrados();
+            document.getElementById("cuerpoTabla").innerHTML = "";
+        }
+
+        function actualizarOpcionesGrados() {
+            const nivel = getNivel();
+            const grados = GRADOS_POR_NIVEL[nivel] || GRADOS_POR_NIVEL["Básica"];
+
+            const selects = [
+                { el: document.querySelector('#formMatricula select[name="Grado"]'), placeholder: "Seleccione..." },
+                { el: document.getElementById("gradoHojaMatricula"), placeholder: "Seleccione grado para imprimir hoja..." },
+                { el: document.getElementById("filtroGrado"), placeholder: "-- Seleccionar --" }
+            ];
+
+            selects.forEach(({ el, placeholder }) => {
+                if (!el) return;
+                el.innerHTML = `<option value="">${placeholder}</option>`;
+                grados.forEach(g => {
+                    const opt = document.createElement("option");
+                    opt.value = g;
+                    opt.innerText = g;
+                    el.appendChild(opt);
+                });
+            });
         }
 
         async function cargarConfiguracionEscuela() {
             try {
                 const res = await gapi.client.sheets.spreadsheets.values.get({
                     spreadsheetId: SPREADSHEET_ID,
-                    range: "Configuracion!A2:B6"
+                    range: "Configuracion!A2:B7"
                 });
                 const filas = res.result.values || [];
                 filas.forEach(fila => {
@@ -571,20 +629,26 @@
                     if (clave === "DIRECCION") CONFIG_DIRECCION = valor;
                     if (clave === "MENSUALIDAD" && valor) mensualidadConfig = parseFloat(valor) || 80;
                     if (clave === "ANIO_DEFAULT" && valor) {
-    const selectAnio = document.getElementById("anioActivo");
-    if ([...selectAnio.options].some(opt => opt.value === valor)) {
-        selectAnio.value = valor;
-    }
-}
+                        const selectAnio = document.getElementById("anioActivo");
+                        if ([...selectAnio.options].some(opt => opt.value === valor)) {
+                            selectAnio.value = valor;
+                        }
+                    }
                     if (clave === "LOGO" && valor) {
                         document.getElementById("contenedorLogoSidebar").innerHTML = `<img src="${valor}" width="80" style="border-radius:8px;">`;
+                    }
+                    if (clave === "NIVELES" && valor) {
+                        const lista = valor.split(",").map(n => n.trim()).filter(Boolean);
+                        if (lista.length > 0) CONFIG_NIVELES = lista;
                     }
                 });
                 document.getElementById("sidebar-titulo-dinamico").innerHTML = `ADMINISTRACIÓN<br>${CONFIG_ESCUELA}`;
                 document.getElementById("monto").placeholder = `Ej: ${mensualidadConfig}`;
+                inicializarNiveles();
                 actualizarTextosAnio();
             } catch (e) {
                 console.error("Error leyendo configuración:", e);
+                inicializarNiveles();
             }
         }
 
@@ -797,12 +861,12 @@
         async function imprimirHojaMatricula() {
             const grado = document.getElementById("gradoHojaMatricula").value;
             const anio = getAnio();
+            const nivel = getNivel();
             if (!grado) {
                 alert("Por favor seleccione un grado de la lista desplegable.");
                 return;
             }
 
-            // Abrir ventana de impresión inmediatamente para compatibilidad total con Safari en iPhone
             const ventana = window.open('', '_blank');
             ventana.document.write('<p style="font-family:sans-serif;padding:20px;">⏳ Generando Hoja de Matrícula, por favor espere...</p>');
 
@@ -832,7 +896,6 @@
                     }
                 }
 
-                // Ordenar por sexo (Femenino primero, luego Masculino) y alfabéticamente por nombre
                 data.sort((a, b) => {
                     let sA = a.sexo.toUpperCase();
                     let sB = b.sexo.toUpperCase();
@@ -884,7 +947,7 @@
                     </head>
                     <body>
                         <h2>${CONFIG_ESCUELA.toUpperCase()}</h2>
-                        <h3>HOJA DE MATRÍCULA - ${grado.toUpperCase()} GRADO (${anio})</h3>
+                        <h3>HOJA DE MATRÍCULA - NIVEL ${nivel.toUpperCase()} - ${grado.toUpperCase()} GRADO (${anio})</h3>
                         <div class="meta">
                             <span>Total Matriculados: ${data.length}</span>
                             <span>Fecha de impresión: ${new Date().toLocaleDateString('es-HN')}</span>
@@ -972,6 +1035,14 @@
                 return alert("Seleccione un encargado e ingrese un monto válido");
             }
 
+            const confirmar = confirm(
+                `¿Está seguro de registrar este pago?\n\n` +
+                `Encargado: ${nombre}\n` +
+                `Monto: L. ${montoRestante.toFixed(2)}\n` +
+                `Año lectivo: ${getAnio()}`
+            );
+            if (!confirmar) return;
+
             const hoja = getNombreHoja();
             const rows = await obtenerFilasHoja(hoja);
             const buscado = nombre.trim().toLowerCase();
@@ -1033,6 +1104,7 @@
             const nombreEncargado = document.getElementById("listaEncargados").value;
             const montoIngresado = parseFloat(document.getElementById("monto").value);
             const anio = getAnio();
+            const nivel = getNivel();
             if (!nombreEncargado || isNaN(montoIngresado) || montoIngresado <= 0) {
                 return alert("Seleccione un encargado e ingrese el monto ingresado para el recibo.");
             }
@@ -1067,7 +1139,7 @@
                         <div class="header-titles">
                             <div class="sociedad">SOCIEDAD DE PADRES DE FAMILIA</div>
                             <div class="escuela">${CONFIG_ESCUELA.toUpperCase()}</div>
-                            <div class="sub-title">COMPROBANTE DE PAGO DE MENSUALIDADES ${anio}</div>
+                            <div class="sub-title">COMPROBANTE DE PAGO DE MENSUALIDADES ${anio} • NIVEL ${nivel.toUpperCase()}</div>
                         </div>
                         <div class="monto-badge">
                             <span class="monto-lbl">TOTAL RECIBIDO</span>
@@ -1139,6 +1211,7 @@
         async function generarSolvencia() {
             const nombreEncargado = document.getElementById("listaEncargados").value;
             const anio = getAnio();
+            const nivel = getNivel();
             if (!nombreEncargado) {
                 return alert("Seleccione un encargado para generar la solvencia.");
             }
@@ -1180,6 +1253,7 @@
                     <div class="encabezado">
                         SOCIEDAD DE PADRES DE FAMILIA<br>
                         ${CONFIG_ESCUELA.toUpperCase()}<br>
+                        NIVEL ${nivel.toUpperCase()}<br>
                         ${CONFIG_DIRECCION}
                     </div>
 
@@ -1195,7 +1269,7 @@
                     </div>
 
                     <div class="cuerpo">
-                        ha cumplido con todos los pagos de mensualidades, acordadas por la Sociedad de Padres de Familia de este centro, correspondientes al año ${anio}. Y para los fines que el interesado estime conveniente, se le extiende la presente en ${CONFIG_DIRECCION}, el día ${fechaHoy}.
+                        ha cumplido con todos los pagos de mensualidades, acordadas por la Sociedad de Padres de Familia de este centro, correspondientes al nivel de Educación ${nivel}, año ${anio}. Y para los fines que el interesado estime conveniente, se le extiende la presente en ${CONFIG_DIRECCION}, el día ${fechaHoy}.
                     </div>
 
                     <div class="firmas">
@@ -1314,6 +1388,7 @@
         function imprimirReporteCompleto() {
             const grado = document.getElementById("filtroGrado").value;
             const anio = getAnio();
+            const nivel = getNivel();
             if (!grado) {
                 alert("Por favor seleccione un grado primero");
                 return;
@@ -1341,7 +1416,7 @@
                 </head>
                 <body>
                     <h2>SOCIEDAD DE PADRES - ${CONFIG_ESCUELA.toUpperCase()}</h2>
-                    <h3>Listado de Alumnos - ${grado} Grado (${anio})</h3>
+                    <h3>Listado de Alumnos - Nivel ${nivel} - ${grado} Grado (${anio})</h3>
                     <p>Fecha de reporte: ${new Date().toLocaleDateString('es-HN')}</p>
                     ${contenidoTabla.outerHTML}
                     <div class="footer">© ${anio} ${CONFIG_ESCUELA} - ${CONFIG_DIRECCION}</div>
@@ -1354,6 +1429,7 @@
 
         function imprimirAviso(alumno, encargado, saldo, meses) {
             const anio = getAnio();
+            const nivel = getNivel();
             const ventana = window.open('', '_blank');
             ventana.document.write(`
                 <html>
@@ -1368,7 +1444,7 @@
                     <div class="header">
                         <h3>SOCIEDAD DE PADRES DE FAMILIA</h3>
                         <h3>${CONFIG_ESCUELA.toUpperCase()}</h3>
-                        <h4>AVISO DE COBRO - AÑO ${anio}</h4>
+                        <h4>AVISO DE COBRO - NIVEL ${nivel.toUpperCase()} - AÑO ${anio}</h4>
                     </div>
                     <p>Estimado(a) encargado(a): <b>${encargado}</b></p>
                     <p>Por este medio se le comunica que el alumno(a) <b>${alumno}</b> presenta un saldo pendiente de pago de mensualidades correspondientes al año ${anio}.</p>
