@@ -64,7 +64,7 @@
             color: #475569;
             margin-bottom: 6px;
         }
-        input {
+        input[type="text"], input[type="number"] {
             width: 100%;
             padding: 13px 15px;
             border: 1.5px solid #cbd5e1;
@@ -73,10 +73,36 @@
             font-family: inherit;
             transition: 0.2s;
         }
-        input:focus {
+        input[type="text"]:focus, input[type="number"]:focus {
             outline: none;
             border-color: var(--primary);
             background: #f8fafc;
+        }
+
+        .niveles-grid {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 10px 14px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            background: #f8fafc;
+        }
+        .nivel-opcion {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            margin-bottom: 0;
+        }
+        .nivel-opcion input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--primary);
         }
 
         .security-note {
@@ -113,7 +139,6 @@
         .btn-google:hover { background: #1a252f; transform: translateY(-2px); }
         .btn-google:disabled { background: #94a3b8; cursor: not-allowed; transform: none; }
 
-        /* Caja de resultado exitoso */
         #resultadoBox {
             display: none;
             margin-top: 25px;
@@ -190,6 +215,21 @@
             <input type="number" id="mensualidadEscuela" value="80" min="1" step="0.01" required>
         </div>
 
+        <div class="form-group">
+            <label>Nivel(es) Educativo(s)</label>
+            <div class="niveles-grid">
+                <label class="nivel-opcion">
+                    <input type="checkbox" name="niveles" value="Pre-Básica"> Pre-Básica
+                </label>
+                <label class="nivel-opcion">
+                    <input type="checkbox" name="niveles" value="Básica" checked> Básica
+                </label>
+                <label class="nivel-opcion">
+                    <input type="checkbox" name="niveles" value="Media"> Media
+                </label>
+            </div>
+        </div>
+
         <div class="security-note">
             <i class="fas fa-shield-alt" style="font-size: 1.2rem; margin-top: 2px;"></i>
             <div>
@@ -219,14 +259,9 @@
 </div>
 
 <script>
-    // =========================================================================
-    // PEGA AQUÍ TUS CREDENCIALES DE GOOGLE CLOUD CONSOLE (GRATIS)
-    // =========================================================================
     const CLIENT_ID = "1012982590596-8eg9d0an1pm8rvtdbki679vjl7hcn3ib.apps.googleusercontent.com";
     const API_KEY = "AIzaSyAX0cL6MjYf9aUt-knK8DjCy2I0WYN8_cQ";
-    // =========================================================================
 
-    // Permiso 'drive.file': Solo permite acceder al archivo creado por esta misma app (máxima privacidad)
     const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
     let tokenClient;
     let gapiInited = false;
@@ -244,12 +279,17 @@
         tokenClient = google.accounts.oauth2.initTokenClient({
             client_id: CLIENT_ID,
             scope: SCOPES,
-            callback: '', // Se asigna al hacer clic
+            callback: '',
         });
         gisInited = true;
     };
 
     function iniciarActivacion() {
+        const nivelesMarcados = document.querySelectorAll('input[name="niveles"]:checked');
+        if (nivelesMarcados.length === 0) {
+            return alert("Por favor seleccione al menos un nivel educativo.");
+        }
+
         if (!gapiInited || !gisInited) {
             return alert("Cargando servicios de Google, intente de nuevo en un segundo.");
         }
@@ -265,7 +305,6 @@
             await construirHojaEnDriveDelCliente();
         };
 
-        // Abre la ventana emergente de Google para elegir la cuenta Gmail
         tokenClient.requestAccessToken({ prompt: 'consent' });
     }
 
@@ -277,9 +316,10 @@
         const escuela = document.getElementById("nombreEscuela").value.trim();
         const direccion = document.getElementById("direccionEscuela").value.trim();
         const mensualidad = parseFloat(document.getElementById("mensualidadEscuela").value) || 80;
+        const nivelesSeleccionados = Array.from(document.querySelectorAll('input[name="niveles"]:checked'))
+            .map(cb => cb.value);
 
         try {
-            // 1. Crear el libro de Google Sheets con todas sus pestañas en el Drive del director
             const createResponse = await gapi.client.sheets.spreadsheets.create({
                 properties: {
                     title: `Administración Escolar - ${escuela}`
@@ -289,7 +329,7 @@
                     { properties: { title: "Matricula 2026" } },
                     { properties: { title: "Matricula 2027" } },
                     { properties: { title: "Matricula 2028" } },
-		    { properties: { title: "Matricula 2029" } },
+                    { properties: { title: "Matricula 2029" } },
                     { properties: { title: "Listado Ordenado" } }
                 ]
             });
@@ -297,7 +337,6 @@
             const spreadsheetId = createResponse.result.spreadsheetId;
             estado.innerText = "⏳ Configurando columnas de matrícula y pagos...";
 
-            // Encabezados exactos de las hojas de matrícula (Columnas A a T)
             const encabezadosMatricula = [[
                 "Id Alumno", "Nombre Alumno", "Grado", "Sexo", "Fecha Nacimiento",
                 "Edad", "Id Encargado", "Nombre Encargado", "Telefono",
@@ -306,23 +345,22 @@
                 "Parentesco"
             ]];
 
-            // Datos de configuración del centro educativo
             const datosConfig = [
                 ["PARAMETRO", "VALOR"],
                 ["ESCUELA", escuela],
                 ["DIRECCION", direccion],
                 ["MENSUALIDAD", mensualidad],
                 ["ANIO_DEFAULT", "2027"],
-                ["LOGO", ""]
+                ["LOGO", ""],
+                ["NIVELES", nivelesSeleccionados.join(",")]
             ];
 
-            // 2. Escribir configuración, encabezados y fórmula SORT en Listado Ordenado
             await gapi.client.sheets.spreadsheets.values.batchUpdate({
                 spreadsheetId: spreadsheetId,
                 resource: {
                     valueInputOption: "USER_ENTERED",
                     data: [
-                        { range: "Configuracion!A1:B6", values: datosConfig },
+                        { range: "Configuracion!A1:B7", values: datosConfig },
                         { range: "Matricula 2026!A1:T1", values: encabezadosMatricula },
                         { range: "Matricula 2027!A1:T1", values: encabezadosMatricula },
                         { range: "Matricula 2028!A1:T1", values: encabezadosMatricula },
@@ -330,13 +368,12 @@
                         { range: "Listado Ordenado!A1:T1", values: encabezadosMatricula },
                         { 
                             range: "Listado Ordenado!A2", 
-                            values: [["=SORT('Matricula 2026'!A2:T; 3; TRUE; 4; TRUE; 2; TRUE)"]] 
+                            values: [["=SORT('Matricula 2027'!A2:T; 3; TRUE; 4; TRUE; 2; TRUE)"]] 
                         }
                     ]
                 }
             });
 
-            // 3. Generar el enlace único apuntando a panel.html con el ID de la hoja recién creada
             const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/'));
             const enlacePanel = `${baseUrl}/panel.html?id=${spreadsheetId}`;
 
