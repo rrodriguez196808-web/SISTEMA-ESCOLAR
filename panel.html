@@ -446,6 +446,8 @@
 
                 <label>Monto a pagar (Lps):</label>
                 <input type="number" id="monto" placeholder="Ej: 80" step="0.01">
+
+                <div id="avisoPagoOK" style="display:none; padding:12px; margin-bottom:15px; border-radius:10px; background:#d1fae5; color:#065f46; font-weight:700; text-align:center; border:1px solid #10b981;"></div>
                 
                 <button class="btn-pagar" onclick="procesarPago()">REGISTRAR PAGO</button>
                 <button class="btn-imprimir" onclick="generarRecibo()">IMPRIMIR RECIBO</button>
@@ -1155,8 +1157,32 @@
                     resource: { valueInputOption: "USER_ENTERED", data: updates }
                 });
 
-                await cargarEstadoPagos();
-                alert("✅ Pago registrado correctamente.");
+                // Actualizar los cuadros de meses con los datos ya guardados (sin segunda lectura)
+                MESES_ACTIVOS_INDICES.forEach(idxMes => {
+                    const div = document.getElementById(`mes-${idxMes}`);
+                    if (!div) return;
+                    const valorPagado = pagosConsolidados[idxMes] || 0;
+                    const nombreMes = TODOS_MESES[idxMes].toUpperCase();
+
+                    if (valorPagado >= mensualidadConfig) {
+                        div.className = "mes pagado";
+                        div.innerHTML = `${nombreMes}<br><small>L. ${valorPagado.toFixed(2)}</small>`;
+                    } else if (valorPagado > 0) {
+                        div.className = "mes abono";
+                        div.innerHTML = `${nombreMes}<br><small>ABONO L. ${valorPagado.toFixed(2)}</small>`;
+                    } else {
+                        div.className = "mes pendiente";
+                        div.innerHTML = nombreMes;
+                    }
+                });
+
+                const aviso = document.getElementById("avisoPagoOK");
+                if (aviso) {
+                    aviso.innerText = `✅ Pago de L. ${parseFloat(inputMonto.value).toFixed(2)} registrado para ${nombre}. Ya puede imprimir el recibo.`;
+                    aviso.style.display = "block";
+                    setTimeout(() => { aviso.style.display = "none"; }, 6000);
+                }
+                window.focus();
             } catch (err) {
                 console.error("Error al registrar pago:", err);
                 const detalle = err && err.result && err.result.error ? err.result.error.message : (err.message || "Error desconocido");
