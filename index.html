@@ -31,7 +31,7 @@
         }
         .card {
             background: white;
-            max-width: 540px;
+            max-width: 560px;
             width: 100%;
             padding: 40px;
             border-radius: 24px;
@@ -89,11 +89,20 @@
             border-radius: 12px;
             background: #f8fafc;
         }
+        .meses-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            padding: 12px 14px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            background: #f8fafc;
+        }
         .nivel-opcion {
             display: flex;
             align-items: center;
             gap: 6px;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             font-weight: 600;
             color: #334155;
             cursor: pointer;
@@ -101,10 +110,11 @@
         }
         .nivel-opcion input[type="checkbox"],
         .nivel-opcion input[type="radio"] {
-            width: 18px;
-            height: 18px;
+            width: 17px;
+            height: 17px;
             cursor: pointer;
             accent-color: var(--primary);
+            flex-shrink: 0;
         }
 
         .security-note {
@@ -190,6 +200,11 @@
             margin-top: 15px;
             display: none;
         }
+
+        @media (max-width: 480px) {
+            .card { padding: 25px 20px; }
+            .meses-grid { grid-template-columns: repeat(2, 1fr); }
+        }
     </style>
 </head>
 <body>
@@ -241,6 +256,24 @@
                 <label class="nivel-opcion">
                     <input type="radio" name="modalidadPago" value="alumno"> Por Alumno (Individual)
                 </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Meses de Cobro de Mensualidades</label>
+            <div class="meses-grid">
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Enero"> Enero</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Febrero" checked> Febrero</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Marzo" checked> Marzo</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Abril" checked> Abril</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Mayo" checked> Mayo</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Junio" checked> Junio</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Julio" checked> Julio</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Agosto" checked> Agosto</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Septiembre" checked> Septiembre</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Octubre" checked> Octubre</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Noviembre" checked> Noviembre</label>
+                <label class="nivel-opcion"><input type="checkbox" name="mesesPago" value="Diciembre"> Diciembre</label>
             </div>
         </div>
 
@@ -304,6 +337,11 @@
             return alert("Por favor seleccione al menos un nivel educativo.");
         }
 
+        const mesesMarcados = document.querySelectorAll('input[name="mesesPago"]:checked');
+        if (mesesMarcados.length === 0) {
+            return alert("Por favor seleccione al menos un mes de cobro.");
+        }
+
         if (!gapiInited || !gisInited) {
             return alert("Cargando servicios de Google, intente de nuevo en un segundo.");
         }
@@ -334,6 +372,8 @@
             .map(cb => cb.value);
         const modalidadEl = document.querySelector('input[name="modalidadPago"]:checked');
         const modalidadPago = modalidadEl ? modalidadEl.value : "encargado";
+        const mesesSeleccionados = Array.from(document.querySelectorAll('input[name="mesesPago"]:checked'))
+            .map(cb => cb.value);
 
         try {
             const createResponse = await gapi.client.sheets.spreadsheets.create({
@@ -341,8 +381,7 @@
                     title: `Administración Escolar - ${escuela}`
                 },
                 sheets: [
-                    { properties: { title: "Configuracion", gridProperties: { rowCount: 12, columnCount: 4 } } },
-                    { properties: { title: "Matricula 2026" } },
+                    { properties: { title: "Configuracion", gridProperties: { rowCount: 14, columnCount: 4 } } },
                     { properties: { title: "Matricula 2027" } },
                     { properties: { title: "Matricula 2028" } },
                     { properties: { title: "Matricula 2029" } },
@@ -353,11 +392,12 @@
             const spreadsheetId = createResponse.result.spreadsheetId;
             estado.innerText = "⏳ Configurando columnas de matrícula y pagos...";
 
+            // Encabezados cronológicos: Columnas A a V (J..U = Enero..Diciembre, V = Parentesco)
             const encabezadosMatricula = [[
                 "Id Alumno", "Nombre Alumno", "Grado", "Sexo", "Fecha Nacimiento",
                 "Edad", "Id Encargado", "Nombre Encargado", "Telefono",
-                "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-                "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre",
+                "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+                "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
                 "Parentesco"
             ]];
 
@@ -369,7 +409,8 @@
                 ["ANIO_DEFAULT", "2027"],
                 ["LOGO", ""],
                 ["NIVELES", nivelesSeleccionados.join(",")],
-                ["MODALIDAD_PAGO", modalidadPago]
+                ["MODALIDAD_PAGO", modalidadPago],
+                ["MESES_PAGO", mesesSeleccionados.join(",")]
             ];
 
             await gapi.client.sheets.spreadsheets.values.batchUpdate({
@@ -377,15 +418,14 @@
                 resource: {
                     valueInputOption: "USER_ENTERED",
                     data: [
-                        { range: "Configuracion!A1:B8", values: datosConfig },
-                        { range: "Matricula 2026!A1:T1", values: encabezadosMatricula },
-                        { range: "Matricula 2027!A1:T1", values: encabezadosMatricula },
-                        { range: "Matricula 2028!A1:T1", values: encabezadosMatricula },
-                        { range: "Matricula 2029!A1:T1", values: encabezadosMatricula },
-                        { range: "Listado Ordenado!A1:T1", values: encabezadosMatricula },
+                        { range: "Configuracion!A1:B9", values: datosConfig },
+                        { range: "Matricula 2027!A1:V1", values: encabezadosMatricula },
+                        { range: "Matricula 2028!A1:V1", values: encabezadosMatricula },
+                        { range: "Matricula 2029!A1:V1", values: encabezadosMatricula },
+                        { range: "Listado Ordenado!A1:V1", values: encabezadosMatricula },
                         { 
                             range: "Listado Ordenado!A2", 
-                            values: [["=SORT('Matricula 2027'!A2:T; 3; TRUE; 4; TRUE; 2; TRUE)"]] 
+                            values: [["=SORT('Matricula 2027'!A2:V; 3; TRUE; 4; TRUE; 2; TRUE)"]] 
                         }
                     ]
                 }
