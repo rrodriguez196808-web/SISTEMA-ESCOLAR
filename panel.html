@@ -1040,7 +1040,10 @@
 
             for (let i = 1; i < rows.length; i++) {
                 if ((rows[i][colIndex] || "").toString().trim().toLowerCase() === buscado) {
-                    alumnos.push(rows[i][1] || "");
+                    const nombreAlumno = (rows[i][1] || "").toString().trim();
+                    const gradoAlumno = (rows[i][2] || "").toString().trim();
+                    alumnos.push(gradoAlumno ? `${nombreAlumno} (${gradoAlumno})` : nombreAlumno);
+
                     if (!encargado && rows[i][7]) encargado = rows[i][7];
                     for (let m = 0; m < 12; m++) {
                         pagos[m] += (parseFloat(rows[i][m + 9]) || 0);
