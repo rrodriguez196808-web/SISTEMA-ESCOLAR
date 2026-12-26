@@ -191,6 +191,9 @@
         #vista-matricula input, #vista-matricula select { 
             width: 100%; padding: 12px 15px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 0.95rem; transition: border-color 0.3s;
         }
+        #vista-matricula input.solo-mayusculas {
+            text-transform: uppercase;
+        }
         #vista-matricula input:focus, #vista-matricula select:focus { outline: none; border-color: var(--primary); background: #f0f9ff; }
         #vista-matricula .btn-buscar { background: var(--secondary); color: white; border: none; padding: 0 25px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: 0.3s; }
         #vista-matricula .btn-buscar:hover { background: #1a252f; }
@@ -359,7 +362,7 @@
                         <div class="seccion-titulo"><i class="fas fa-info-circle"></i> Datos del Estudiante</div>
                         <div class="col-span-2">
                             <label>Nombre Completo del Alumno</label>
-                            <input type="text" name="Nombre Alumno" required placeholder="Nombre y Apellidos">
+                            <input type="text" name="Nombre Alumno" class="solo-mayusculas" oninput="this.value = this.value.toUpperCase()" required placeholder="Nombre y Apellidos">
                         </div>
                         <div>
                             <label>Grado a Matricular</label>
@@ -394,7 +397,7 @@
                         </div>
                         <div>
                             <label>Nombre Completo del Encargado</label>
-                            <input type="text" name="Nombre Encargado" required>
+                            <input type="text" name="Nombre Encargado" class="solo-mayusculas" oninput="this.value = this.value.toUpperCase()" required>
                         </div>
                         <div>
                             <label>Parentesco</label>
@@ -785,7 +788,7 @@
 
             for (let i = 1; i < rows.length; i++) {
                 if ((rows[i][0] || "").toString().trim() === id) {
-                    document.getElementsByName("Nombre Alumno")[0].value = rows[i][1] || "";
+                    document.getElementsByName("Nombre Alumno")[0].value = (rows[i][1] || "").toString().toUpperCase();
                     document.getElementsByName("Sexo")[0].value = rows[i][3] || "";
                     document.getElementsByName("Fecha Nacimiento")[0].value = rows[i][4] || "";
                     calcularEdad();
@@ -844,13 +847,13 @@
             // Columnas A..V (12 espacios vacíos para Enero..Diciembre en J..U, Parentesco en V)
             const nuevaFila = [
                 idAlumnoVal ? "'" + idAlumnoVal : "",
-                fd.get("Nombre Alumno") || "",
+                (fd.get("Nombre Alumno") || "").toString().trim().toUpperCase(),
                 fd.get("Grado") || "",
                 fd.get("Sexo") || "",
                 fd.get("Fecha Nacimiento") || "",
                 fd.get("Edad") || "",
                 idEncargadoVal ? "'" + idEncargadoVal : "",
-                fd.get("Nombre Encargado") || "",
+                (fd.get("Nombre Encargado") || "").toString().trim().toUpperCase(),
                 fd.get("Telefono") || "",
                 "", "", "", "", "", "", "", "", "", "", "", "",
                 fd.get("Parentesco") || ""
@@ -900,9 +903,6 @@
                 alert("Por favor seleccione un grado de la lista desplegable.");
                 return;
             }
-
-            const ventana = window.open('', '_blank');
-            ventana.document.write('<p style="font-family:sans-serif;padding:20px;">⏳ Generando Hoja de Matrícula, por favor espere...</p>');
 
             const btn = document.getElementById("btnImprimirHoja");
             const textoOriginal = btn.innerText;
@@ -961,7 +961,7 @@
                     filasHTML = `<tr><td colspan="10" style="text-align:center; padding: 15px;">No hay alumnos matriculados en ${grado} Grado (${anio}).</td></tr>`;
                 }
 
-                ventana.document.open();
+                const ventana = window.open('', '', 'width=1100,height=750');
                 ventana.document.write(`
                     <html>
                     <head>
@@ -1010,9 +1010,15 @@
                     </html>
                 `);
                 ventana.document.close();
-                setTimeout(() => { ventana.print(); }, 400);
+                ventana.focus();
+                setTimeout(() => {
+                    ventana.print();
+                    ventana.onafterprint = function() {
+                        ventana.close();
+                        window.focus();
+                    };
+                }, 400);
             } catch (err) {
-                ventana.close();
                 alert("Error al generar la hoja de matrícula.");
             } finally {
                 btn.innerText = textoOriginal;
@@ -1202,9 +1208,7 @@
                 return alert("Seleccione un registro e ingrese el monto para el recibo.");
             }
 
-            const ventana = window.open('', '_blank');
-            ventana.document.write('<p style="font-family:sans-serif;padding:20px;">⏳ Generando Recibo...</p>');
-
+            // Obtener los datos ANTES de abrir la ventana de impresión
             const data = await obtenerDatosFamilia(nombreSeleccionado);
             const fecha = new Date().toLocaleDateString('es-HN');
 
@@ -1261,7 +1265,7 @@
                 </div>
             `;
 
-            ventana.document.open();
+            const ventana = window.open('', '', 'width=850,height=950');
             ventana.document.write(`
                 <html>
                 <head>
@@ -1302,7 +1306,14 @@
                 </html>
             `);
             ventana.document.close();
-            setTimeout(() => { ventana.print(); }, 500);
+            ventana.focus();
+            setTimeout(() => {
+                ventana.print();
+                ventana.onafterprint = function() {
+                    ventana.close();
+                    window.focus();
+                };
+            }, 500);
         }
 
         async function generarSolvencia() {
@@ -1328,7 +1339,7 @@
             const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: '2-digit' };
             const fechaHoy = new Date().toLocaleDateString('es-HN', opcionesFecha);
 
-            const ventana = window.open('', '_blank');
+            const ventana = window.open('', '', 'width=850,height=950');
             ventana.document.write(`
                 <html>
                 <head>
@@ -1377,7 +1388,14 @@
                 </html>
             `);
             ventana.document.close();
-            setTimeout(() => { ventana.print(); }, 500);
+            ventana.focus();
+            setTimeout(() => {
+                ventana.print();
+                ventana.onafterprint = function() {
+                    ventana.close();
+                    window.focus();
+                };
+            }, 500);
         }
 
         /* =========================================================
@@ -1508,7 +1526,7 @@
                 if (fila.lastElementChild) fila.lastElementChild.remove();
             });
 
-            const ventana = window.open('', '_blank');
+            const ventana = window.open('', '', 'width=900,height=700');
             ventana.document.write(`
                 <html>
                 <head>
@@ -1532,13 +1550,20 @@
                 </html>
             `);
             ventana.document.close();
-            setTimeout(() => { ventana.print(); }, 400);
+            ventana.focus();
+            setTimeout(() => {
+                ventana.print();
+                ventana.onafterprint = function() {
+                    ventana.close();
+                    window.focus();
+                };
+            }, 400);
         }
 
         function imprimirAviso(alumno, encargado, saldo, meses) {
             const anio = getAnio();
             const nivel = getNivel();
-            const ventana = window.open('', '_blank');
+            const ventana = window.open('', '', 'width=700,height=500');
             ventana.document.write(`
                 <html>
                 <head><title>Aviso de Cobro ${anio}</title>
@@ -1563,7 +1588,14 @@
                 </html>
             `);
             ventana.document.close();
-            setTimeout(() => { ventana.print(); }, 400);
+            ventana.focus();
+            setTimeout(() => {
+                ventana.print();
+                ventana.onafterprint = function() {
+                    ventana.close();
+                    window.focus();
+                };
+            }, 400);
         }
     </script>
 </body>
