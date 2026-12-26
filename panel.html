@@ -388,8 +388,11 @@
 
                         <div class="seccion-titulo"><i class="fas fa-user-shield"></i> Datos del Encargado</div>
                         <div>
-                            <label>ID Encargado</label>
-                            <input type="text" name="Id Encargado" required>
+                            <label>ID Encargado (Búsqueda)</label>
+                            <div style="display: flex; gap: 10px;">
+                                <input type="text" id="idEncargado" name="Id Encargado" required placeholder="Ej: 0801198500123">
+                                <button type="button" class="btn-buscar" id="btnBuscarEncargado" onclick="buscarEncargado()">BUSCAR</button>
+                            </div>
                         </div>
                         <div>
                             <label>Teléfono de Contacto</label>
@@ -798,6 +801,60 @@
             alert("❌ No encontrado en el año anterior.");
         }
 
+        function normalizarId(valor) {
+            return (valor || "").toString().replace(/[\s\-]/g, "").replace(/^'/, "").trim();
+        }
+
+        async function buscarEncargado() {
+            const idInput = document.getElementById("idEncargado");
+            const idBuscado = normalizarId(idInput.value);
+            if (!idBuscado) return alert("Ingrese el ID del encargado");
+
+            const btn = document.getElementById("btnBuscarEncargado");
+            btn.innerText = "...";
+            btn.disabled = true;
+
+            try {
+                const hojasBuscar = [
+                    getNombreHoja(),
+                    `Matricula ${(parseInt(getAnio(), 10) - 1)}`
+                ];
+
+                for (const hoja of hojasBuscar) {
+                    const rows = await obtenerFilasHoja(hoja);
+                    for (let i = 1; i < rows.length; i++) {
+                        const idFila = normalizarId(rows[i][6]);
+                        if (idFila && idFila === idBuscado) {
+                            const nombreEl = document.getElementsByName("Nombre Encargado")[0];
+                            const telEl = document.getElementsByName("Telefono")[0];
+                            const parEl = document.getElementsByName("Parentesco")[0];
+
+                            nombreEl.value = (rows[i][7] || "").toString().toUpperCase();
+                            telEl.value = (rows[i][8] || "").toString();
+                            if (rows[i][COL_PARENTESCO]) {
+                                parEl.value = rows[i][COL_PARENTESCO];
+                            }
+
+                            // Bloquear para evitar errores de dedo
+                            nombreEl.readOnly = true;
+                            nombreEl.style.background = "#f1f5f9";
+                            telEl.readOnly = true;
+                            telEl.style.background = "#f1f5f9";
+
+                            return alert(`✅ Encargado encontrado en ${hoja}:\n${nombreEl.value}\n\nSus datos han sido completados y bloqueados para evitar duplicados.`);
+                        }
+                    }
+                }
+                alert("ℹ️ ID no encontrado en los registros. Puede ingresar los datos del encargado.");
+            } catch (e) {
+                console.error(e);
+                alert("Error al buscar el encargado.");
+            } finally {
+                btn.innerText = "BUSCAR";
+                btn.disabled = false;
+            }
+        }
+
         function calcularEdad() {
             const fechaVal = document.getElementsByName("Fecha Nacimiento")[0].value;
             if (!fechaVal) return;
@@ -843,6 +900,30 @@
             const fd = new FormData(form);
             const idAlumnoVal = (fd.get("Id Alumno") || "").toString().trim();
             const idEncargadoVal = (fd.get("Id Encargado") || "").toString().trim();
+            const idEncNorm = normalizarId(idEncargadoVal);
+            let nombreEncFinal = (fd.get("Nombre Encargado") || "").toString().trim().toUpperCase();
+
+            if (idEncNorm) {
+                const filasActuales = await obtenerFilasHoja(getNombreHoja());
+                for (let i = 1; i < filasActuales.length; i++) {
+                    if (normalizarId(filasActuales[i][6]) === idEncNorm) {
+                        const nombreExistente = (filasActuales[i][7] || "").toString().trim().toUpperCase();
+                        if (nombreExistente && nombreExistente !== nombreEncFinal) {
+                            const usarExistente = confirm(
+                                `⚠️ El ID de encargado ${idEncargadoVal} ya está registrado a nombre de:\n\n` +
+                                `"${nombreExistente}"\n\n` +
+                                `Usted escribió: "${nombreEncFinal}".\n\n` +
+                                `Presione ACEPTAR para usar el nombre ya registrado y evitar duplicar la familia.`
+                            );
+                            if (usarExistente) {
+                                nombreEncFinal = nombreExistente;
+                                document.getElementsByName("Nombre Encargado")[0].value = nombreExistente;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
 
             // Columnas A..V (12 espacios vacíos para Enero..Diciembre en J..U, Parentesco en V)
             const nuevaFila = [
@@ -853,7 +934,7 @@
                 fd.get("Fecha Nacimiento") || "",
                 fd.get("Edad") || "",
                 idEncargadoVal ? "'" + idEncargadoVal : "",
-                (fd.get("Nombre Encargado") || "").toString().trim().toUpperCase(),
+                nombreEncFinal,
                 fd.get("Telefono") || "",
                 "", "", "", "", "", "", "", "", "", "", "", "",
                 fd.get("Parentesco") || ""
