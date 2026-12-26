@@ -222,12 +222,12 @@
         #vista-pagos h2 { text-align: center; margin-bottom: 25px; color: #000; margin-top: 0; }
         #vista-pagos label { font-weight: 700; display: block; margin-bottom: 8px; color: #333; }
         #vista-pagos input, #vista-pagos select { width: 100%; padding: 12px; border: 2px solid var(--primary); border-radius: 12px; font-size: 22px; margin-bottom: 20px; }
-        #vista-pagos .grid-pagos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin-bottom: 25px; }
+        #vista-pagos .grid-pagos { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; margin-bottom: 25px; }
         #vista-pagos .mes { 
-            padding: 20px 10px; text-align: center; border-radius: 12px; color: white; background: #cbd5e1; font-weight: bold; font-size: 1.2rem; 
-            display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 80px;
+            padding: 20px 10px; text-align: center; border-radius: 12px; color: white; background: #cbd5e1; font-weight: bold; font-size: 1.15rem; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 82px;
         }
-        #vista-pagos .mes small { font-size: 1rem !important; font-weight: 600; margin-top: 4px; }
+        #vista-pagos .mes small { font-size: 0.95rem !important; font-weight: 600; margin-top: 4px; }
         #vista-pagos .pagado { background: var(--success) !important; }
         #vista-pagos .abono { background: var(--warning) !important; }
         #vista-pagos .pendiente { background: var(--danger) !important; }
@@ -235,6 +235,7 @@
             width: 100%; padding: 16px; border: none; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer; text-transform: uppercase; margin-bottom: 10px; color: white;
         }
         #vista-pagos .btn-pagar { background: #27ae60; }
+        #vista-pagos .btn-pagar:disabled { background: #94a3b8; cursor: not-allowed; }
         #vista-pagos .btn-imprimir { background: #34495e; }
         #vista-pagos .btn-solvencia { background: #2980b9; }
 
@@ -441,11 +442,6 @@
                 </select>
 
                 <div class="grid-pagos" id="contenedorPagos">
-                    <div class="mes" id="p1">FEBRERO</div><div class="mes" id="p2">MARZO</div>
-                    <div class="mes" id="p3">ABRIL</div><div class="mes" id="p4">MAYO</div>
-                    <div class="mes" id="p5">JUNIO</div><div class="mes" id="p6">JULIO</div>
-                    <div class="mes" id="p7">AGOSTO</div><div class="mes" id="p8">SEPTIEMBRE</div>
-                    <div class="mes" id="p9">OCTUBRE</div><div class="mes" id="p10">NOVIEMBRE</div>
                 </div>
 
                 <label>Monto a pagar (Lps):</label>
@@ -499,8 +495,13 @@
         const API_KEY = "AIzaSyAX0cL6MjYf9aUt-knK8DjCy2I0WYN8_cQ";
 
         const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
-        const mesesNombres = ["FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE"];
-        const mesesCapital = ["Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre"];
+
+        // Columnas J..U (índices 9..20) = Enero..Diciembre; Columna V (índice 21) = Parentesco
+        const TODOS_MESES = [
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+        ];
+        const COL_PARENTESCO = 21;
 
         const GRADOS_POR_NIVEL = {
             "Pre-Básica": ["Pre-Kínder", "Kínder", "Preparatoria"],
@@ -518,6 +519,7 @@
         let CONFIG_DIRECCION = "";
         let CONFIG_NIVELES = ["Básica"];
         let MODALIDAD_PAGO = "encargado"; // "encargado" o "alumno"
+        let MESES_ACTIVOS_INDICES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; // Por defecto: Febrero (1) a Noviembre (10)
         let mensualidadConfig = 80;
         let tokenClient;
         let gapiInited = false;
@@ -569,6 +571,18 @@
             return (CONFIG_NIVELES && CONFIG_NIVELES.length > 0) ? CONFIG_NIVELES[0] : "Básica";
         }
 
+        function renderizarGridMeses() {
+            const contenedor = document.getElementById("contenedorPagos");
+            contenedor.innerHTML = "";
+            MESES_ACTIVOS_INDICES.forEach(idxMes => {
+                const div = document.createElement("div");
+                div.className = "mes";
+                div.id = `mes-${idxMes}`;
+                div.innerHTML = TODOS_MESES[idxMes].toUpperCase();
+                contenedor.appendChild(div);
+            });
+        }
+
         function inicializarNiveles() {
             const niveles = Array.isArray(CONFIG_NIVELES) && CONFIG_NIVELES.length > 0
                 ? CONFIG_NIVELES
@@ -595,6 +609,7 @@
 
             box.style.display = niveles.length > 1 ? "block" : "none";
             actualizarOpcionesGrados();
+            renderizarGridMeses();
         }
 
         function cambiarNivel() {
@@ -628,7 +643,7 @@
             try {
                 const res = await gapi.client.sheets.spreadsheets.values.get({
                     spreadsheetId: SPREADSHEET_ID,
-                    range: "Configuracion!A2:B8"
+                    range: "Configuracion!A2:B9"
                 });
                 const filas = res.result.values || [];
                 filas.forEach(fila => {
@@ -652,6 +667,14 @@
                     }
                     if (clave === "MODALIDAD_PAGO" && valor) {
                         MODALIDAD_PAGO = valor.toLowerCase().trim() === "alumno" ? "alumno" : "encargado";
+                    }
+                    if (clave === "MESES_PAGO" && valor) {
+                        const indices = valor
+                            .split(",")
+                            .map(m => TODOS_MESES.findIndex(tm => tm.toLowerCase() === m.trim().toLowerCase()))
+                            .filter(idx => idx !== -1)
+                            .sort((a, b) => a - b);
+                        if (indices.length > 0) MESES_ACTIVOS_INDICES = indices;
                     }
                 });
                 document.getElementById("sidebar-titulo-dinamico").innerHTML = `ADMINISTRACIÓN<br>${CONFIG_ESCUELA}`;
@@ -684,12 +707,7 @@
 
         async function cambiarAnio() {
             actualizarTextosAnio();
-
-            for (let i = 0; i < 10; i++) {
-                const div = document.getElementById(`p${i+1}`);
-                div.className = "mes";
-                div.innerHTML = mesesNombres[i];
-            }
+            renderizarGridMeses();
             document.getElementById("listaEncargados").value = "";
 
             await inicializarDatosPagos();
@@ -717,7 +735,7 @@
             try {
                 const res = await gapi.client.sheets.spreadsheets.values.get({
                     spreadsheetId: SPREADSHEET_ID,
-                    range: `${nombreHoja}!A1:T`
+                    range: `${nombreHoja}!A1:V`
                 });
                 return res.result.values || [];
             } catch (e) {
@@ -821,6 +839,7 @@
             const idAlumnoVal = (fd.get("Id Alumno") || "").toString().trim();
             const idEncargadoVal = (fd.get("Id Encargado") || "").toString().trim();
 
+            // Columnas A..V (12 espacios vacíos para Enero..Diciembre en J..U, Parentesco en V)
             const nuevaFila = [
                 idAlumnoVal ? "'" + idAlumnoVal : "",
                 fd.get("Nombre Alumno") || "",
@@ -831,14 +850,14 @@
                 idEncargadoVal ? "'" + idEncargadoVal : "",
                 fd.get("Nombre Encargado") || "",
                 fd.get("Telefono") || "",
-                "", "", "", "", "", "", "", "", "", "",
+                "", "", "", "", "", "", "", "", "", "", "", "",
                 fd.get("Parentesco") || ""
             ];
 
             try {
                 await gapi.client.sheets.spreadsheets.values.append({
                     spreadsheetId: SPREADSHEET_ID,
-                    range: `${getNombreHoja()}!A:T`,
+                    range: `${getNombreHoja()}!A:V`,
                     valueInputOption: "USER_ENTERED",
                     resource: { values: [nuevaFila] }
                 });
@@ -904,7 +923,7 @@
                             idEncargado: rows[i][6] || "",
                             encargado: rows[i][7] || "",
                             telefono: rows[i][8] || "",
-                            parentesco: rows[i][19] || ""
+                            parentesco: rows[i][COL_PARENTESCO] || ""
                         });
                     }
                 }
@@ -1007,7 +1026,7 @@
             const buscado = nombreSeleccionado.trim().toLowerCase();
             const alumnos = [];
             let encargado = "";
-            const pagos = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            const pagos = Array(12).fill(0);
 
             const colIndex = MODALIDAD_PAGO === "alumno" ? 1 : 7;
 
@@ -1015,7 +1034,7 @@
                 if ((rows[i][colIndex] || "").toString().trim().toLowerCase() === buscado) {
                     alumnos.push(rows[i][1] || "");
                     if (!encargado && rows[i][7]) encargado = rows[i][7];
-                    for (let m = 0; m < 10; m++) {
+                    for (let m = 0; m < 12; m++) {
                         pagos[m] += (parseFloat(rows[i][m + 9]) || 0);
                     }
                     if (MODALIDAD_PAGO === "alumno") break;
@@ -1029,26 +1048,29 @@
             if (!nombre) return;
 
             const data = await obtenerDatosFamilia(nombre);
-            for (let i = 0; i < 10; i++) {
-                const div = document.getElementById(`p${i+1}`);
-                const valorPagado = data.pagos[i];
+            MESES_ACTIVOS_INDICES.forEach(idxMes => {
+                const div = document.getElementById(`mes-${idxMes}`);
+                if (!div) return;
+                const valorPagado = data.pagos[idxMes] || 0;
+                const nombreMes = TODOS_MESES[idxMes].toUpperCase();
 
                 if (valorPagado >= mensualidadConfig) {
                     div.className = "mes pagado";
-                    div.innerHTML = `${mesesNombres[i]}<br><small>L. ${valorPagado.toFixed(2)}</small>`;
+                    div.innerHTML = `${nombreMes}<br><small>L. ${valorPagado.toFixed(2)}</small>`;
                 } else if (valorPagado > 0) {
                     div.className = "mes abono";
-                    div.innerHTML = `${mesesNombres[i]}<br><small>ABONO L. ${valorPagado.toFixed(2)}</small>`;
+                    div.innerHTML = `${nombreMes}<br><small>ABONO L. ${valorPagado.toFixed(2)}</small>`;
                 } else {
                     div.className = "mes pendiente";
-                    div.innerHTML = mesesNombres[i];
+                    div.innerHTML = nombreMes;
                 }
-            }
+            });
         }
 
         async function procesarPago() {
             const nombre = document.getElementById("listaEncargados").value;
-            let montoRestante = parseFloat(document.getElementById("monto").value);
+            const inputMonto = document.getElementById("monto");
+            let montoRestante = parseFloat(inputMonto.value);
             const etiquetaTitular = MODALIDAD_PAGO === "alumno" ? "Alumno" : "Encargado";
 
             if (!nombre || isNaN(montoRestante) || montoRestante <= 0) {
@@ -1063,68 +1085,86 @@
             );
             if (!confirmar) return;
 
-            const hoja = getNombreHoja();
-            const rows = await obtenerFilasHoja(hoja);
-            const buscado = nombre.trim().toLowerCase();
-            const colIndex = MODALIDAD_PAGO === "alumno" ? 1 : 7;
+            const btnPagar = document.querySelector("#vista-pagos .btn-pagar");
+            const textoOriginal = btnPagar.innerText;
+            btnPagar.innerText = "⏳ GUARDANDO PAGO...";
+            btnPagar.disabled = true;
 
-            let filaDestinoIndex = -1;
-            const pagosConsolidados = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-            const filasHermanos = [];
+            try {
+                const hoja = getNombreHoja();
+                const rows = await obtenerFilasHoja(hoja);
+                const buscado = nombre.trim().toLowerCase();
+                const colIndex = MODALIDAD_PAGO === "alumno" ? 1 : 7;
 
-            for (let i = 1; i < rows.length; i++) {
-                if ((rows[i][colIndex] || "").toString().trim().toLowerCase() === buscado) {
-                    if (filaDestinoIndex === -1) {
-                        filaDestinoIndex = i;
-                    } else if (MODALIDAD_PAGO === "encargado") {
-                        filasHermanos.push(i);
-                    }
+                let filaDestinoIndex = -1;
+                const pagosConsolidados = Array(12).fill(0);
+                const filasHermanos = [];
 
-                    for (let m = 0; m < 10; m++) {
-                        pagosConsolidados[m] += (parseFloat(rows[i][m + 9]) || 0);
-                    }
-                    if (MODALIDAD_PAGO === "alumno") break;
-                }
-            }
+                for (let i = 1; i < rows.length; i++) {
+                    const celda = (rows[i][colIndex] || "").toString().trim().toLowerCase();
+                    if (celda === buscado) {
+                        if (filaDestinoIndex === -1) {
+                            filaDestinoIndex = i;
+                        } else if (MODALIDAD_PAGO === "encargado") {
+                            filasHermanos.push(i);
+                        }
 
-            if (filaDestinoIndex === -1) return alert(`${etiquetaTitular} no encontrado.`);
-
-            for (let m = 0; m < 10; m++) {
-                if (pagosConsolidados[m] < mensualidadConfig) {
-                    const espacio = mensualidadConfig - pagosConsolidados[m];
-                    if (montoRestante >= espacio) {
-                        pagosConsolidados[m] = mensualidadConfig;
-                        montoRestante -= espacio;
-                    } else {
-                        pagosConsolidados[m] += montoRestante;
-                        montoRestante = 0;
+                        for (let m = 0; m < 12; m++) {
+                            pagosConsolidados[m] += (parseFloat(rows[i][m + 9]) || 0);
+                        }
+                        if (MODALIDAD_PAGO === "alumno") break;
                     }
                 }
-                if (montoRestante <= 0) break;
-            }
 
-            const filaGuardar = pagosConsolidados.map(v => v > 0 ? v : "");
-            const updates = [{
-                range: `${hoja}!J${filaDestinoIndex + 1}:S${filaDestinoIndex + 1}`,
-                values: [filaGuardar]
-            }];
+                if (filaDestinoIndex === -1) {
+                    alert(`${etiquetaTitular} no encontrado en la hoja "${hoja}".`);
+                    return;
+                }
 
-            if (MODALIDAD_PAGO === "encargado") {
-                filasHermanos.forEach(idx => {
-                    updates.push({
-                        range: `${hoja}!J${idx + 1}:S${idx + 1}`,
-                        values: [["", "", "", "", "", "", "", "", "", ""]]
+                for (const idxMes of MESES_ACTIVOS_INDICES) {
+                    if (pagosConsolidados[idxMes] < mensualidadConfig) {
+                        const espacio = mensualidadConfig - pagosConsolidados[idxMes];
+                        if (montoRestante >= espacio) {
+                            pagosConsolidados[idxMes] = mensualidadConfig;
+                            montoRestante -= espacio;
+                        } else {
+                            pagosConsolidados[idxMes] += montoRestante;
+                            montoRestante = 0;
+                        }
+                    }
+                    if (montoRestante <= 0) break;
+                }
+
+                const filaGuardar = pagosConsolidados.map(v => v > 0 ? v : "");
+                const updates = [{
+                    range: `${hoja}!J${filaDestinoIndex + 1}:U${filaDestinoIndex + 1}`,
+                    values: [filaGuardar]
+                }];
+
+                if (MODALIDAD_PAGO === "encargado") {
+                    filasHermanos.forEach(idx => {
+                        updates.push({
+                            range: `${hoja}!J${idx + 1}:U${idx + 1}`,
+                            values: [Array(12).fill("")]
+                        });
                     });
+                }
+
+                await gapi.client.sheets.spreadsheets.values.batchUpdate({
+                    spreadsheetId: SPREADSHEET_ID,
+                    resource: { valueInputOption: "USER_ENTERED", data: updates }
                 });
+
+                await cargarEstadoPagos();
+                alert("✅ Pago registrado correctamente.");
+            } catch (err) {
+                console.error("Error al registrar pago:", err);
+                const detalle = err && err.result && err.result.error ? err.result.error.message : (err.message || "Error desconocido");
+                alert("❌ No se pudo guardar el pago: " + detalle);
+            } finally {
+                btnPagar.innerText = textoOriginal;
+                btnPagar.disabled = false;
             }
-
-            await gapi.client.sheets.spreadsheets.values.batchUpdate({
-                spreadsheetId: SPREADSHEET_ID,
-                resource: { valueInputOption: "USER_ENTERED", data: updates }
-            });
-
-            alert("✅ Pago registrado correctamente.");
-            cargarEstadoPagos();
         }
 
         async function generarRecibo() {
@@ -1146,16 +1186,17 @@
             let abonosRealizados = [];
             let sumaTotalPagada = 0;
 
-            data.pagos.forEach((pago, idx) => {
+            MESES_ACTIVOS_INDICES.forEach(idxMes => {
+                const pago = data.pagos[idxMes] || 0;
                 sumaTotalPagada += pago;
                 if (pago >= mensualidadConfig) {
-                    mesesPagadosCompletos.push(mesesNombres[idx]);
+                    mesesPagadosCompletos.push(TODOS_MESES[idxMes].toUpperCase());
                 } else if (pago > 0) {
-                    abonosRealizados.push(`${mesesNombres[idx]} (L. ${pago.toFixed(2)})`);
+                    abonosRealizados.push(`${TODOS_MESES[idxMes].toUpperCase()} (L. ${pago.toFixed(2)})`);
                 }
             });
 
-            const cobroAnualTotal = 10 * mensualidadConfig;
+            const cobroAnualTotal = MESES_ACTIVOS_INDICES.length * mensualidadConfig;
             const saldoPendiente = Math.max(0, cobroAnualTotal - sumaTotalPagada);
             const textoMeses = mesesPagadosCompletos.length > 0 ? mesesPagadosCompletos.join(", ") : "Ninguno";
             const textoAbonos = abonosRealizados.length > 0 ? abonosRealizados.join(", ") : "Sin abonos pendientes";
@@ -1247,8 +1288,8 @@
             }
 
             const data = await obtenerDatosFamilia(nombreSeleccionado);
-            const sumaTotalPagada = data.pagos.reduce((acc, v) => acc + v, 0);
-            const cobroAnualTotal = 10 * mensualidadConfig;
+            const sumaTotalPagada = MESES_ACTIVOS_INDICES.reduce((acc, idxMes) => acc + (data.pagos[idxMes] || 0), 0);
+            const cobroAnualTotal = MESES_ACTIVOS_INDICES.length * mensualidadConfig;
             const saldoPendiente = Math.max(0, cobroAnualTotal - sumaTotalPagada);
 
             if (saldoPendiente > 0) {
@@ -1329,16 +1370,16 @@
             const anioReal = hoy.getFullYear();
             const anioNum = parseInt(anio, 10);
             const diaActual = hoy.getDate();
-            const mesActualIndex = hoy.getMonth() - 1;
+            const mesActualIndex = hoy.getMonth(); // 0 = Enero, 1 = Febrero, ..., 11 = Diciembre
 
             const pagosPorEncargado = {};
             if (MODALIDAD_PAGO === "encargado") {
                 for (let i = 1; i < rows.length; i++) {
                     const encKey = (rows[i][7] || "").toString().trim().toLowerCase();
                     if (!encKey) continue;
-                    if (!pagosPorEncargado[encKey]) pagosPorEncargado[encKey] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-                    for (let c = 9; c <= 18; c++) {
-                        pagosPorEncargado[encKey][c - 9] += (parseFloat(rows[i][c]) || 0);
+                    if (!pagosPorEncargado[encKey]) pagosPorEncargado[encKey] = Array(12).fill(0);
+                    for (let m = 0; m < 12; m++) {
+                        pagosPorEncargado[encKey][m] += (parseFloat(rows[i][m + 9]) || 0);
                     }
                 }
             }
@@ -1351,28 +1392,28 @@
                     let pagosRef;
                     if (MODALIDAD_PAGO === "alumno") {
                         pagosRef = [];
-                        for (let c = 9; c <= 18; c++) {
-                            pagosRef.push(parseFloat(rows[i][c]) || 0);
+                        for (let m = 0; m < 12; m++) {
+                            pagosRef.push(parseFloat(rows[i][m + 9]) || 0);
                         }
                     } else {
                         const encKey = (rows[i][7] || "").toString().trim().toLowerCase();
-                        pagosRef = pagosPorEncargado[encKey] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                        pagosRef = pagosPorEncargado[encKey] || Array(12).fill(0);
                     }
 
                     let saldoIndividual = 0;
                     const mesesPendientesArr = [];
 
-                    for (let idx = 0; idx < 10; idx++) {
+                    for (const idxMes of MESES_ACTIVOS_INDICES) {
                         let deberiaCobrarse = false;
                         if (anioNum < anioReal) {
                             deberiaCobrarse = true;
                         } else if (anioNum === anioReal) {
-                            deberiaCobrarse = (idx < mesActualIndex) || (idx === mesActualIndex && diaActual > 5);
+                            deberiaCobrarse = (idxMes < mesActualIndex) || (idxMes === mesActualIndex && diaActual > 5);
                         }
 
-                        if (deberiaCobrarse && pagosRef[idx] < mensualidadConfig) {
-                            saldoIndividual += (mensualidadConfig - pagosRef[idx]);
-                            mesesPendientesArr.push(mesesCapital[idx]);
+                        if (deberiaCobrarse && pagosRef[idxMes] < mensualidadConfig) {
+                            saldoIndividual += (mensualidadConfig - pagosRef[idxMes]);
+                            mesesPendientesArr.push(TODOS_MESES[idxMes]);
                         }
                     }
 
