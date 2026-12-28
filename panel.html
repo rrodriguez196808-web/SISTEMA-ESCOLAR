@@ -234,11 +234,14 @@
         #vista-pagos .pagado { background: var(--success) !important; }
         #vista-pagos .abono { background: var(--warning) !important; }
         #vista-pagos .pendiente { background: var(--danger) !important; }
-        #vista-pagos .btn-pagar, #vista-pagos .btn-imprimir, #vista-pagos .btn-solvencia { 
+        #vista-pagos .btn-pagar, #vista-pagos .btn-revertir, #vista-pagos .btn-imprimir, #vista-pagos .btn-solvencia { 
             width: 100%; padding: 16px; border: none; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer; text-transform: uppercase; margin-bottom: 10px; color: white;
         }
         #vista-pagos .btn-pagar { background: #27ae60; }
         #vista-pagos .btn-pagar:disabled { background: #94a3b8; cursor: not-allowed; }
+        #vista-pagos .btn-revertir { background: var(--danger); }
+        #vista-pagos .btn-revertir:hover { background: #dc2626; }
+        #vista-pagos .btn-revertir:disabled { background: #94a3b8; cursor: not-allowed; }
         #vista-pagos .btn-imprimir { background: #34495e; }
         #vista-pagos .btn-solvencia { background: #2980b9; }
 
@@ -282,7 +285,7 @@
             #vista-pagos .grid-pagos { grid-template-columns: repeat(2, 1fr); }
             #vista-pagos .mes { padding: 18px 5px; font-size: 1rem; }
             #vista-pagos h2 { font-size: 1.4rem; }
-            #vista-pagos .btn-pagar, #vista-pagos .btn-imprimir, #vista-pagos .btn-solvencia { height: 60px; font-size: 1.1rem; }
+            #vista-pagos .btn-pagar, #vista-pagos .btn-revertir, #vista-pagos .btn-imprimir, #vista-pagos .btn-solvencia { height: 60px; font-size: 1.1rem; }
 
             #vista-grados .caja { padding: 15px; border-radius: 20px; }
             #vista-grados h2 { font-size: 1.3rem; text-align: center; }
@@ -456,6 +459,7 @@
                 <div id="avisoPagoOK" style="display:none; padding:12px; margin-bottom:15px; border-radius:10px; background:#d1fae5; color:#065f46; font-weight:700; text-align:center; border:1px solid #10b981;"></div>
                 
                 <button class="btn-pagar" onclick="procesarPago()">REGISTRAR PAGO</button>
+                <button class="btn-revertir" onclick="revertirPago()">↩️ REVERTIR / ANULAR PAGO</button>
                 <button class="btn-imprimir" onclick="generarRecibo()">IMPRIMIR RECIBO</button>
                 <button class="btn-solvencia" onclick="generarSolvencia()">IMPRIMIR SOLVENCIA</button>
             </div>
@@ -841,7 +845,10 @@
                             telEl.readOnly = true;
                             telEl.style.background = "#f1f5f9";
 
-                            return alert(`✅ Encargado encontrado en ${hoja}:\n${nombreEl.value}\n\nSus datos han sido completados y bloqueados para evitar duplicados.`);
+                            return alert(`✅ Encargado encontrado en ${hoja}:
+${nombreEl.value}
+
+Sus datos han sido completados y bloqueados para evitar duplicados.`);
                         }
                     }
                 }
@@ -910,9 +917,15 @@
                         const nombreExistente = (filasActuales[i][7] || "").toString().trim().toUpperCase();
                         if (nombreExistente && nombreExistente !== nombreEncFinal) {
                             const usarExistente = confirm(
-                                `⚠️ El ID de encargado ${idEncargadoVal} ya está registrado a nombre de:\n\n` +
-                                `"${nombreExistente}"\n\n` +
-                                `Usted escribió: "${nombreEncFinal}".\n\n` +
+                                `⚠️ El ID de encargado ${idEncargadoVal} ya está registrado a nombre de:
+
+` +
+                                `"${nombreExistente}"
+
+` +
+                                `Usted escribió: "${nombreEncFinal}".
+
+` +
                                 `Presione ACEPTAR para usar el nombre ya registrado y evitar duplicar la familia.`
                             );
                             if (usarExistente) {
@@ -948,7 +961,8 @@
                     resource: { values: [nuevaFila] }
                 });
 
-                alert(`🎉 ¡Matrícula ${anio} registrada correctamente!\nSi desea matricular otro hermano, ingrese los datos del siguiente alumno o presione LIMPIAR para un nuevo encargado.`);
+                alert(`🎉 ¡Matrícula ${anio} registrada correctamente!
+Si desea matricular otro hermano, ingrese los datos del siguiente alumno o presione LIMPIAR para un nuevo encargado.`);
                 limpiarSoloAlumno();
                 ["Id Encargado", "Telefono", "Nombre Encargado"].forEach(campo => {
                     const el = document.getElementsByName(campo)[0];
@@ -1170,9 +1184,13 @@
             }
 
             const confirmar = confirm(
-                `¿Está seguro de registrar este pago?\n\n` +
-                `${etiquetaTitular}: ${nombre}\n` +
-                `Monto: L. ${montoRestante.toFixed(2)}\n` +
+                `¿Está seguro de registrar este pago?
+
+` +
+                `${etiquetaTitular}: ${nombre}
+` +
+                `Monto: L. ${montoRestante.toFixed(2)}
+` +
                 `Año lectivo: ${getAnio()}`
             );
             if (!confirmar) return;
@@ -1280,6 +1298,158 @@
             } finally {
                 btnPagar.innerText = textoOriginal;
                 btnPagar.disabled = false;
+            }
+        }
+
+        async function revertirPago() {
+            const nombre = document.getElementById("listaEncargados").value;
+            const inputMonto = document.getElementById("monto");
+            let montoARevertir = parseFloat(inputMonto.value);
+            const etiquetaTitular = MODALIDAD_PAGO === "alumno" ? "Alumno" : "Encargado";
+
+            if (!nombre || isNaN(montoARevertir) || montoARevertir <= 0) {
+                return alert(`Seleccione un ${etiquetaTitular.toLowerCase()} e ingrese el monto exacto que desea revertir.`);
+            }
+
+            const confirmar = confirm(
+                `⚠️ ¿Está seguro de REVERTIR / ANULAR este pago?
+
+` +
+                `${etiquetaTitular}: ${nombre}
+` +
+                `Monto a descontar: L. ${montoARevertir.toFixed(2)}
+` +
+                `Año lectivo: ${getAnio()}
+
+` +
+                `Se descontará desde el último mes pagado/abonado hacia atrás.`
+            );
+            if (!confirmar) return;
+
+            const btnRevertir = document.querySelector("#vista-pagos .btn-revertir");
+            const textoOriginal = btnRevertir.innerText;
+            btnRevertir.innerText = "⏳ REVIRTIENDO...";
+            btnRevertir.disabled = true;
+
+            try {
+                const hoja = getNombreHoja();
+                const rows = await obtenerFilasHoja(hoja);
+                const buscado = nombre.trim().toLowerCase();
+                const colIndex = MODALIDAD_PAGO === "alumno" ? 1 : 7;
+
+                let filaDestinoIndex = -1;
+                const pagosConsolidados = Array(12).fill(0);
+                const filasHermanos = [];
+
+                for (let i = 1; i < rows.length; i++) {
+                    const celda = (rows[i][colIndex] || "").toString().trim().toLowerCase();
+                    if (celda === buscado) {
+                        if (filaDestinoIndex === -1) {
+                            filaDestinoIndex = i;
+                        } else if (MODALIDAD_PAGO === "encargado") {
+                            filasHermanos.push(i);
+                        }
+
+                        for (let m = 0; m < 12; m++) {
+                            pagosConsolidados[m] += (parseFloat(rows[i][m + 9]) || 0);
+                        }
+                        if (MODALIDAD_PAGO === "alumno") break;
+                    }
+                }
+
+                if (filaDestinoIndex === -1) {
+                    alert(`${etiquetaTitular} no encontrado en la hoja "${hoja}".`);
+                    return;
+                }
+
+                const totalPagadoActual = MESES_ACTIVOS_INDICES.reduce((acc, idx) => acc + (pagosConsolidados[idx] || 0), 0);
+                if (totalPagadoActual <= 0) {
+                    alert("Este registro no tiene pagos registrados para revertir.");
+                    return;
+                }
+
+                if (montoARevertir > totalPagadoActual) {
+                    alert(`No puede revertir L. ${montoARevertir.toFixed(2)} porque el total pagado es de L. ${totalPagadoActual.toFixed(2)}.`);
+                    return;
+                }
+
+                const montoOriginalRevertido = montoARevertir;
+                // Recorrer los meses activos de atrás hacia adelante
+                const mesesReversa = [...MESES_ACTIVOS_INDICES].reverse();
+                for (const idxMes of mesesReversa) {
+                    if (pagosConsolidados[idxMes] > 0) {
+                        if (montoARevertir >= pagosConsolidados[idxMes]) {
+                            montoARevertir -= pagosConsolidados[idxMes];
+                            pagosConsolidados[idxMes] = 0;
+                        } else {
+                            pagosConsolidados[idxMes] -= montoARevertir;
+                            montoARevertir = 0;
+                        }
+                    }
+                    if (montoARevertir <= 0) break;
+                }
+
+                const filaGuardar = pagosConsolidados.map(v => v > 0 ? v : "");
+                const updates = [{
+                    range: `${hoja}!J${filaDestinoIndex + 1}:U${filaDestinoIndex + 1}`,
+                    values: [filaGuardar]
+                }];
+
+                if (MODALIDAD_PAGO === "encargado") {
+                    filasHermanos.forEach(idx => {
+                        updates.push({
+                            range: `${hoja}!J${idx + 1}:U${idx + 1}`,
+                            values: [Array(12).fill("")]
+                        });
+                    });
+                }
+
+                await gapi.client.sheets.spreadsheets.values.batchUpdate({
+                    spreadsheetId: SPREADSHEET_ID,
+                    resource: { valueInputOption: "USER_ENTERED", data: updates }
+                });
+
+                // Refrescar la vista de los meses en pantalla
+                MESES_ACTIVOS_INDICES.forEach(idxMes => {
+                    const div = document.getElementById(`mes-${idxMes}`);
+                    if (!div) return;
+                    const valorPagado = pagosConsolidados[idxMes] || 0;
+                    const nombreMes = TODOS_MESES[idxMes].toUpperCase();
+
+                    if (valorPagado >= mensualidadConfig) {
+                        div.className = "mes pagado";
+                        div.innerHTML = `${nombreMes}<br><small>L. ${valorPagado.toFixed(2)}</small>`;
+                    } else if (valorPagado > 0) {
+                        div.className = "mes abono";
+                        div.innerHTML = `${nombreMes}<br><small>ABONO L. ${valorPagado.toFixed(2)}</small>`;
+                    } else {
+                        div.className = "mes pendiente";
+                        div.innerHTML = nombreMes;
+                    }
+                });
+
+                const aviso = document.getElementById("avisoPagoOK");
+                if (aviso) {
+                    aviso.innerText = `↩️ Se revirtió L. ${montoOriginalRevertido.toFixed(2)} para ${nombre}. Los saldos ya fueron actualizados.`;
+                    aviso.style.background = "#fee2e2";
+                    aviso.style.color = "#991b1b";
+                    aviso.style.borderColor = "#ef4444";
+                    aviso.style.display = "block";
+                    setTimeout(() => {
+                        aviso.style.display = "none";
+                        aviso.style.background = "#d1fae5";
+                        aviso.style.color = "#065f46";
+                        aviso.style.borderColor = "#10b981";
+                    }, 6000);
+                }
+                window.focus();
+            } catch (err) {
+                console.error("Error al revertir pago:", err);
+                const detalle = err && err.result && err.result.error ? err.result.error.message : (err.message || "Error desconocido");
+                alert("❌ No se pudo revertir el pago: " + detalle);
+            } finally {
+                btnRevertir.innerText = textoOriginal;
+                btnRevertir.disabled = false;
             }
         }
 
