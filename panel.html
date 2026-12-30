@@ -1,3 +1,5 @@
+panel-v3.html
+100 %
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -927,7 +929,49 @@
         const CLIENT_ID = "1012982590596-8eg9d0an1pm8rvtdbki679vjl7hcn3ib.apps.googleusercontent.com";
         const API_KEY = "AIzaSyAX0cL6MjYf9aUt-knK8DjCy2I0WYN8_cQ";
 
-        const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets";
+        // ==========================================
+        // CONTROL DE LICENCIAS (CORREOS AUTORIZADOS)
+        // ==========================================
+        const CORREOS_AUTORIZADOS = [
+            "tu_correo@gmail.com",          // Tu cuenta de administrador
+            "director.escuela1@gmail.com",  // Ejemplo de cliente activo
+            "tesoreria.escuela2@gmail.com"  // Agrega aquí cada nuevo cliente
+        ];
+        const WHATSAPP_SOPORTE = "50499999999"; // Tu número con código de país (sin + ni guiones)
+
+        async function verificarLicenciaUsuario(accessToken) {
+            try {
+                const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+                    headers: { Authorization: `Bearer ${accessToken}` }
+                });
+                const perfil = await res.json();
+                const correo = (perfil.email || "").toLowerCase().trim();
+
+                if (!correo || !CORREOS_AUTORIZADOS.includes(correo)) {
+                    const msg = encodeURIComponent(
+                        `Hola, deseo activar la licencia del Sistema de Administración Escolar para el correo: ${correo}`
+                    );
+                    document.getElementById("textoAuthEstado").innerHTML = `
+                        <div style="color:#dc2626; font-weight:700; margin-bottom:8px;">
+                            Licencia no activa
+                        </div>
+                        La cuenta <b>${correo}</b> no está autorizada para usar este sistema.<br><br>
+                        <a href="https://wa.me/${WHATSAPP_SOPORTE}?text=${msg}" target="_blank"
+                           style="display:inline-block; background:#25D366; color:#fff; padding:12px 18px; border-radius:10px; text-decoration:none; font-weight:700;">
+                           Solicitar activación por WhatsApp
+                        </a>
+                    `;
+                    document.getElementById("btnConectarDrive").style.display = "none";
+                    return false;
+                }
+                return true;
+            } catch (e) {
+                console.error("Error verificando licencia:", e);
+                return false;
+            }
+        }
+
+        const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/userinfo.email";
 
         // Columnas J..U (índices 9..20) = Enero..Diciembre; Columna V (índice 21) = Parentesco
         const TODOS_MESES = [
@@ -986,6 +1030,10 @@
                         alert("No se autorizó el acceso con Google.");
                         return;
                     }
+
+                    const autorizado = await verificarLicenciaUsuario(resp.access_token);
+                    if (!autorizado) return; // Mantiene el overlay bloqueado
+
                     document.getElementById("overlayConexion").style.display = "none";
                     await cargarConfiguracionEscuela();
                     await cargarDashboard();
@@ -2470,3 +2518,4 @@ Si desea matricular otro hermano, ingrese los datos del siguiente alumno o presi
     </script>
 </body>
 </html>
+Mostrando panel-v3.html.
