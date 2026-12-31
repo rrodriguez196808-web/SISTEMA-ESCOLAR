@@ -177,8 +177,7 @@
             gap: 10px;
             margin-top: 15px;
         }
-        .btn-abrir, .btn-wa {
-            flex: 1;
+        .btn-abrir, .btn-wa, .btn-maestros {
             padding: 13px;
             border-radius: 10px;
             font-weight: 700;
@@ -188,9 +187,21 @@
             text-align: center;
             cursor: pointer;
             border: none;
+            transition: 0.2s;
         }
+        .btn-abrir, .btn-wa { flex: 1; }
         .btn-abrir { background: var(--success); }
         .btn-wa { background: #25D366; }
+        .btn-maestros {
+            width: 100%;
+            margin-top: 10px;
+            background: #2563eb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-maestros:hover { background: #1d4ed8; }
 
         #estadoTexto {
             text-align: center;
@@ -204,6 +215,7 @@
         @media (max-width: 480px) {
             .card { padding: 25px 20px; }
             .meses-grid { grid-template-columns: repeat(2, 1fr); }
+            .acciones-exito { flex-direction: column; }
         }
     </style>
 </head>
@@ -302,6 +314,10 @@
             <a id="btnAbrirPanel" href="#" class="btn-abrir">🚀 Abrir Sistema</a>
             <a id="btnCompartirWA" href="#" target="_blank" class="btn-wa"><i class="fab fa-whatsapp"></i> Enviar por WhatsApp</a>
         </div>
+
+        <a id="btnEnviarMaestros" href="#" target="_blank" class="btn-maestros">
+            <i class="fab fa-whatsapp"></i> Enviar enlace de matrícula a los maestros
+        </a>
     </div>
 </div>
 
@@ -433,6 +449,7 @@
 
             const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/'));
             const enlacePanel = `${baseUrl}/panel.html?id=${spreadsheetId}`;
+            const enlaceMaestros = `${enlacePanel}&modo=matricula`;
 
             estado.style.display = "none";
             document.getElementById("formActivacion").style.display = "none";
@@ -442,6 +459,9 @@
 
             const msgWA = `Hola, aquí está el enlace directo al Sistema de Administración Escolar de *${escuela}*. Guárdelo en sus favoritos:\n\n${enlacePanel}`;
             document.getElementById("btnCompartirWA").href = `https://wa.me/?text=${encodeURIComponent(msgWA)}`;
+
+            const msgMaestros = `Estimados docentes de *${escuela}*, les comparto el enlace exclusivo para registrar la matrícula de sus alumnos:\n\n${enlaceMaestros}\n\nPor favor ingresar únicamente los datos de los estudiantes de su grado.`;
+            document.getElementById("btnEnviarMaestros").href = `https://wa.me/?text=${encodeURIComponent(msgMaestros)}`;
 
         } catch (err) {
             console.error(err);
